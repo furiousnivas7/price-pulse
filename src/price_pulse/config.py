@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 class ConfigError(ValueError):
@@ -36,6 +37,15 @@ def _get_hosts(env: dict[str, str], name: str) -> tuple[str, ...]:
 
 _LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 
+DEFAULT_ALLOWED_HOSTS: tuple[str, ...] = (
+    "www.daraz.lk",
+    "daraz.lk",
+    "www.aliexpress.com",
+    "aliexpress.com",
+    "m.aliexpress.com",
+)
+DEFAULT_ALIEXPRESS_API_URL = "https://api-sg.aliexpress.com/sync"
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -47,8 +57,16 @@ class Settings:
     user_agent: str = "PricePulse/0.1 (personal project)"
     request_timeout_seconds: int = 15
     min_request_delay_seconds: int = 5
-    allowed_hosts: tuple[str, ...] = ("www.daraz.lk", "www.aliexpress.com")
+    allowed_hosts: tuple[str, ...] = DEFAULT_ALLOWED_HOSTS
     default_currency: str = "LKR"
+    aliexpress_api_url: str = DEFAULT_ALIEXPRESS_API_URL
+    aliexpress_app_key: str = field(default="", repr=False)
+    aliexpress_app_secret: str = field(default="", repr=False)
+    aliexpress_tracking_id: str = field(default="", repr=False)
+
+    @property
+    def aliexpress_configured(self) -> bool:
+        return bool(self.aliexpress_app_key and self.aliexpress_app_secret)
 
 
 def load_settings(env: dict[str, str] | None = None) -> Settings:
@@ -62,7 +80,11 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
 
     currency = env.get("DEFAULT_CURRENCY", defaults.default_currency).strip().upper()
     if currency != "LKR":
-        raise ConfigError("Only LKR is supported in v1 (see docs/DECISIONS.md D-008)")
+        raise ConfigError("DEFAULT_CURRENCY must be LKR (see docs/DECISIONS.md D-008)")
+
+    api_url = env.get("ALIEXPRESS_API_URL", "").strip() or defaults.aliexpress_api_url
+    if urlsplit(api_url).scheme != "https":
+        raise ConfigError("ALIEXPRESS_API_URL must use https")
 
     hosts = _get_hosts(env, "ALLOWED_HOSTS") or defaults.allowed_hosts
 
@@ -79,4 +101,8 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         ),
         allowed_hosts=hosts,
         default_currency=currency,
+        aliexpress_api_url=api_url,
+        aliexpress_app_key=env.get("ALIEXPRESS_APP_KEY", "").strip(),
+        aliexpress_app_secret=env.get("ALIEXPRESS_APP_SECRET", "").strip(),
+        aliexpress_tracking_id=env.get("ALIEXPRESS_TRACKING_ID", "").strip(),
     )

@@ -10,7 +10,9 @@ def test_defaults_when_env_empty():
     assert s.default_currency == "LKR"
     assert s.database_path == Path("data/price_pulse.db")
     assert s.request_timeout_seconds == 15
-    assert s.allowed_hosts == ("www.daraz.lk", "www.aliexpress.com")
+    assert "www.daraz.lk" in s.allowed_hosts and "www.aliexpress.com" in s.allowed_hosts
+    assert s.aliexpress_api_url == "https://api-sg.aliexpress.com/sync"
+    assert not s.aliexpress_configured
 
 
 def test_reads_values_from_env():
@@ -32,10 +34,12 @@ def test_reads_values_from_env():
     assert s.allowed_hosts == ("www.daraz.lk",)
 
 
-def test_token_hidden_from_repr():
-    s = load_settings({"NTFY_TOKEN": "tk_secret"})
+def test_secrets_hidden_from_repr():
+    s = load_settings({"NTFY_TOKEN": "tk_secret", "ALIEXPRESS_APP_KEY": "k123", "ALIEXPRESS_APP_SECRET": "sec456"})
     assert s.ntfy_token == "tk_secret"
-    assert "tk_secret" not in repr(s)
+    assert s.aliexpress_configured
+    for secret in ("tk_secret", "k123", "sec456"):
+        assert secret not in repr(s)
 
 
 @pytest.mark.parametrize(
@@ -46,6 +50,7 @@ def test_token_hidden_from_repr():
         {"REQUEST_TIMEOUT_SECONDS": "abc"},
         {"REQUEST_TIMEOUT_SECONDS": "0"},
         {"MIN_REQUEST_DELAY_SECONDS": "-1"},
+        {"ALIEXPRESS_API_URL": "http://api-sg.aliexpress.com/sync"},
     ],
 )
 def test_invalid_values_raise(env):
