@@ -19,6 +19,22 @@ class UnsupportedStoreError(PricePulseError):
     """The URL is allowed but no adapter handles its host."""
 
 
+class ValidationError(PricePulseError, ValueError):
+    """User input (target price, interval, name) failed validation."""
+
+
+class DuplicateProductError(PricePulseError):
+    """The product is already being tracked."""
+
+    def __init__(self, message: str, existing_id: int | None = None):
+        super().__init__(message)
+        self.existing_id = existing_id
+
+
+class TrackedProductNotFoundError(PricePulseError):
+    """No tracked product has the given id."""
+
+
 class ScrapeError(PricePulseError):
     """Base class for failures while extracting product data."""
 
