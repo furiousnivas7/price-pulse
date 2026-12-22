@@ -1,0 +1,225 @@
+"""Command-line interface: manage tracked products and record price checks.
+
+    price-pulse                      show status
+    price-pulse add URL --target 220000 [--interval 6] [--name NAME] [--html saved.html]
+    price-pulse list [--status active|paused]
+    price-pulse show ID [--history 10]
+    price-pulse update ID [--target X] [--interval H] [--name NAME]
+    price-pulse pause ID | resume ID
+    price-pulse remove ID [--yes]
+    price-pulse check ID [--html saved.html]
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import TextIO
+
+from price_pulse.app import App, build_app
+from price_pulse.config import ConfigError, Settings, load_settings
+from price_pulse.core.exceptions import PricePulseError
+from price_pulse.core.history import PriceRecord
+from price_pulse.core.money import format_money
+from price_pulse.core.products import ProductStatus, TrackedProduct
+from price_pulse.database import SchemaVersionError
+
+MAX_HTML_BYTES = 10 * 1024 * 1024
+
+
+def _read_html(path: str | None) -> str | None:
+    if path is None:
+        return None
+    file = Path(path).expanduser()
+    if not file.is_file():
+        raise PricePulseError(f"saved page not found: {file}")
+    if file.stat().st_size > MAX_HTML_BYTES:
+        raise PricePulseError("saved page is larger than 10 MB; save it as 'Webpage, HTML Only'")
+    return file.read_text(encoding="utf-8", errors="replace")
+
+
+def _availability(value: bool | None) -> str:
+    return {True: "in stock", False: "out of stock", None: "unknown"}[value]
+
+
+def _product_line(p: TrackedProduct) -> str:
+    return (
+        f"[{p.id}] {p.name[:60]}\n"
+        f"     {p.store} · target {format_money(p.target_price, p.currency)} · every {p.check_interval_hours}h"
+        f" · {p.status.value}"
+    )
+
+
+def _record_line(r: PriceRecord) -> str:
+    when = r.checked_at.astimezone().strftime("%Y-%m-%d %H:%M")  # stored in UTC, shown in local time
+    return f"  {when}  {format_money(r.price, r.currency):>20}  {_availability(r.available)}  ({r.source.value})"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="price-pulse", description="Multi-store price tracker")
+    parser.add_argument("--db", help="database file (default: DATABASE_PATH or data/price_pulse.db)")
+    sub = parser.add_subparsers(dest="command")
+
+    add = sub.add_parser("add", help="start tracking a product")
+    add.add_argument("url")
+    add.add_argument("--target", required=True, help="target price, e.g. 220000 or 12.99")
+    add.add_argument("--interval", default="6", help="check every N hours (1-168, default 6)")
+    add.add_argument("--name", help="display name (default: product title)")
+    add.add_argument("--html", help="saved product page (required for Daraz)")
+
+    lst = sub.add_parser("list", help="list tracked products")
+    lst.add_argument("--status", choices=[s.value for s in ProductStatus])
+
+    show = sub.add_parser("show", help="show one product and its recent prices")
+    show.add_argument("id", type=int)
+    show.add_argument("--history", type=int, default=10, help="how many recent prices to show")
+
+    upd = sub.add_parser("update", help="change target, interval or name")
+    upd.add_argument("id", type=int)
+    upd.add_argument("--target")
+    upd.add_argument("--interval")
+    upd.add_argument("--name")
+
+    for name, help_text in (("pause", "stop checking a product"), ("resume", "start checking again")):
+        p = sub.add_parser(name, help=help_text)
+        p.add_argument("id", type=int)
+
+    rm = sub.add_parser("remove", help="stop tracking and delete a product's history")
+    rm.add_argument("id", type=int)
+    rm.add_argument("--yes", action="store_true", help="don't ask for confirmation")
+
+    chk = sub.add_parser("check", help="record the current price now")
+    chk.add_argument("id", type=int)
+    chk.add_argument("--html", help="freshly saved product page (required for Daraz)")
+    return parser
+
+
+def _cmd_add(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    result = app.products.add_product(
+        args.url, args.target, check_interval_hours=args.interval, name=args.name, saved_html=_read_html(args.html)
+    )
+    p, obs = result.product, result.observation
+    print(f"Tracking product {p.id}: {p.name}", file=out)
+    print(f"  Current price: {format_money(obs.price, obs.currency)} ({_availability(obs.available)})", file=out)
+    print(f"  Target price:  {format_money(p.target_price, p.currency)}", file=out)
+    if result.target_already_met:
+        print("  The current price already meets your target.", file=out)
+    return 0
+
+
+def _cmd_list(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    products = app.products.list_products(ProductStatus(args.status) if args.status else None)
+    if not products:
+        print("No tracked products. Add one with: price-pulse add URL --target PRICE", file=out)
+    for p in products:
+        print(_product_line(p), file=out)
+    return 0
+
+
+def _cmd_show(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    p = app.products.get_product(args.id)
+    print(_product_line(p), file=out)
+    print(f"     {p.url}", file=out)
+    history = app.products.price_history(p.id, limit=max(1, args.history))
+    print("Price history:" if history else "No price history yet.", file=out)
+    for r in history:
+        print(_record_line(r), file=out)
+    return 0
+
+
+def _cmd_update(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    if args.target is None and args.interval is None and args.name is None:
+        raise PricePulseError("nothing to update: give --target, --interval or --name")
+    p = app.products.get_product(args.id)
+    with app.db.transaction():  # all requested changes or none
+        if args.target is not None:
+            p = app.products.update_target_price(args.id, args.target)
+        if args.interval is not None:
+            p = app.products.update_interval(args.id, args.interval)
+        if args.name is not None:
+            p = app.products.rename(args.id, args.name)
+    print("Updated:", file=out)
+    print(_product_line(p), file=out)
+    return 0
+
+
+def _cmd_pause(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    print(f"Paused product {app.products.pause(args.id).id}.", file=out)
+    return 0
+
+
+def _cmd_resume(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    print(f"Resumed product {app.products.resume(args.id).id}.", file=out)
+    return 0
+
+
+def _cmd_remove(app: App, args: argparse.Namespace, out: TextIO, confirm: Callable[[str], str]) -> int:
+    p = app.products.get_product(args.id)
+    if not args.yes:
+        answer = confirm(f"Remove '{p.name}' and all its price history? [y/N] ")
+        if answer.strip().lower() not in {"y", "yes"}:
+            print("Cancelled.", file=out)
+            return 0
+    app.products.remove(p.id)
+    print(f"Removed product {p.id}.", file=out)
+    return 0
+
+
+def _cmd_check(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    record = app.products.record_check(args.id, saved_html=_read_html(args.html))
+    p = app.products.get_product(args.id)
+    print(f"Recorded price for product {p.id}: {format_money(record.price, record.currency)}", file=out)
+    print(f"  Target: {format_money(p.target_price, p.currency)}", file=out)
+    return 0
+
+
+def run(
+    argv: Sequence[str] | None = None,
+    *,
+    settings: Settings | None = None,
+    out: TextIO | None = None,
+    err: TextIO | None = None,
+    confirm: Callable[[str], str] = input,
+    app_factory: Callable[..., App] = build_app,
+) -> int:
+    out = out or sys.stdout
+    err = err or sys.stderr
+    args = build_parser().parse_args(argv)
+
+    if args.command is None:
+        from price_pulse.main import render_banner
+
+        try:
+            print(render_banner(settings or load_settings()), file=out)
+        except ConfigError as exc:
+            print(f"Configuration error: {exc}", file=err)
+            return 1
+        print("\nRun 'price-pulse --help' to see commands.", file=out)
+        return 0
+
+    try:
+        settings = settings or load_settings()
+        app = app_factory(settings, database_path=args.db)
+    except (ConfigError, SchemaVersionError) as exc:
+        print(f"Error: {exc}", file=err)
+        return 1
+
+    handlers: dict[str, Callable[[App, argparse.Namespace, TextIO], int]] = {
+        "add": _cmd_add,
+        "list": _cmd_list,
+        "show": _cmd_show,
+        "update": _cmd_update,
+        "pause": _cmd_pause,
+        "resume": _cmd_resume,
+        "remove": lambda a, ns, o: _cmd_remove(a, ns, o, confirm),
+        "check": _cmd_check,
+    }
+    try:
+        return handlers[args.command](app, args, out)
+    except PricePulseError as exc:
+        print(f"Error: {exc}", file=err)
+        return 1
+    finally:
+        app.close()

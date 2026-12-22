@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Sequence
 
 from price_pulse import __version__
-from price_pulse.config import ConfigError, Settings, load_settings
+from price_pulse.config import Settings
 
 
 def render_banner(settings: Settings) -> str:
@@ -24,20 +25,16 @@ def render_banner(settings: Settings) -> str:
             "  - daraz: saved pages only (live fetching disabled)",
             "  - aliexpress: official API "
             + ("(keys configured)" if settings.aliexpress_configured else "(keys missing)"),
-            "Database: Not initialized yet.",
+            f"Database: {settings.database_path}",
             "Notifications: Not configured yet.",
         ]
     )
 
 
-def main() -> int:
-    try:
-        settings = load_settings()
-    except ConfigError as exc:
-        print(f"Configuration error: {exc}", file=sys.stderr)
-        return 1
-    print(render_banner(settings))
-    return 0
+def main(argv: Sequence[str] | None = None) -> int:
+    from price_pulse.cli import run
+
+    return run(argv)
 
 
 if __name__ == "__main__":

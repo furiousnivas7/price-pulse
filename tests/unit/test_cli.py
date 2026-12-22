@@ -1,0 +1,146 @@
+import io
+
+import pytest
+
+from price_pulse.app import build_app
+from price_pulse.cli import run
+from price_pulse.config import load_settings
+from price_pulse.database import connect
+from tests.conftest import ALIEXPRESS_URL, DARAZ_URL, FIXTURES
+
+
+@pytest.fixture
+def cli(tmp_path):
+    db_file = tmp_path / "pp.db"
+    settings = load_settings({})
+
+    def call(*argv, confirm=lambda _: "n"):
+        out, err = io.StringIO(), io.StringIO()
+        code = run(["--db", str(db_file), *argv], settings=settings, out=out, err=err, confirm=confirm)
+        return code, out.getvalue(), err.getvalue()
+
+    return call
+
+
+PAGE = str(FIXTURES / "daraz_in_stock.html")
+
+
+def add_daraz(cli, *extra):
+    return cli("add", DARAZ_URL, "--target", "650", "--html", PAGE, *extra)
+
+
+def test_no_command_shows_banner():
+    out = io.StringIO()
+    assert run([], settings=load_settings({}), out=out) == 0
+    assert "PRICE PULSE" in out.getvalue()
+    assert "price-pulse --help" in out.getvalue()
+
+
+def test_add_list_show(cli):
+    code, out, err = add_daraz(cli, "--interval", "12", "--name", "Hangers")
+    assert code == 0, err
+    assert "Tracking product 1: Hangers" in out
+    assert "Current price: Rs. 700.00 (in stock)" in out
+    assert "Target price:  Rs. 650.00" in out
+
+    code, out, _ = cli("list")
+    assert code == 0
+    assert "[1] Hangers" in out and "every 12h" in out and "active" in out
+
+    code, out, _ = cli("show", "1")
+    assert "Price history:" in out
+    assert "Rs. 700.00" in out and "saved_page" in out
+
+
+def test_target_already_met_message(cli):
+    _, out, _ = cli("add", DARAZ_URL, "--target", "800", "--html", PAGE)
+    assert "already meets your target" in out
+
+
+def test_update_pause_resume(cli):
+    add_daraz(cli)
+    code, out, _ = cli("update", "1", "--target", "600", "--interval", "3")
+    assert code == 0
+    assert "target Rs. 600.00" in out and "every 3h" in out
+    assert cli("pause", "1")[1].strip() == "Paused product 1."
+    assert "paused" in cli("list", "--status", "paused")[1]
+    assert "No tracked products" in cli("list", "--status", "active")[1]
+    assert cli("resume", "1")[0] == 0
+
+
+def test_update_is_all_or_nothing(cli):
+    add_daraz(cli)
+    code, _, err = cli("update", "1", "--target", "600", "--interval", "999")
+    assert code == 1 and "interval" in err
+    assert "target Rs. 650.00" in cli("list")[1]  # the valid target change was rolled back
+
+
+def test_update_needs_a_field(cli):
+    add_daraz(cli)
+    code, _, err = cli("update", "1")
+    assert code == 1 and "nothing to update" in err
+
+
+def test_check_records_a_price(cli):
+    add_daraz(cli)
+    code, out, _ = cli("check", "1", "--html", PAGE)
+    assert code == 0 and "Recorded price for product 1: Rs. 700.00" in out
+    assert cli("show", "1")[1].count("Rs. 700.00") == 2
+
+
+def test_remove_asks_for_confirmation(cli):
+    add_daraz(cli)
+    code, out, _ = cli("remove", "1")  # confirm answers "n"
+    assert code == 0 and "Cancelled." in out
+    assert "[1]" in cli("list")[1]
+    code, out, _ = cli("remove", "1", confirm=lambda _: "y")
+    assert "Removed product 1." in out
+    assert "No tracked products" in cli("list")[1]
+
+
+def test_remove_with_yes_flag(cli):
+    add_daraz(cli)
+    assert cli("remove", "1", "--yes")[0] == 0
+
+
+@pytest.mark.parametrize(
+    "argv, message",
+    [
+        (("show", "9"), "no tracked product"),
+        (("add", "https://evil.example.com/x", "--target", "1"), "allowlist"),
+        (("add", DARAZ_URL, "--target", "0", "--html", PAGE), "greater than zero"),
+        (("add", DARAZ_URL, "--target", "650"), "Live fetching from Daraz is disabled"),
+        (("add", DARAZ_URL, "--target", "650", "--html", "/nope/missing.html"), "saved page not found"),
+        (("add", ALIEXPRESS_URL, "--target", "10"), "not configured"),
+    ],
+)
+def test_errors_are_reported_cleanly(cli, argv, message):
+    code, out, err = cli(*argv)
+    assert code == 1
+    assert message in err
+    assert "Traceback" not in err
+
+
+def test_duplicate_add_is_reported(cli):
+    add_daraz(cli)
+    code, _, err = add_daraz(cli)
+    assert code == 1 and "already tracking this product (id 1)" in err
+
+
+def test_newer_database_is_refused(tmp_path):
+    db_file = tmp_path / "pp.db"
+    db = connect(db_file)
+    db.conn.execute("PRAGMA user_version = 99")
+    db.close()
+    err = io.StringIO()
+    assert run(["--db", str(db_file), "list"], settings=load_settings({}), err=err) == 1
+    assert "upgrade the app" in err.getvalue()
+
+
+def test_cli_and_app_share_the_same_database(tmp_path, cli):
+    add_daraz(cli)
+    app = build_app(load_settings({}), database_path=tmp_path / "pp.db")
+    try:
+        assert len(app.products.list_products()) == 1
+    finally:
+        app.close()
