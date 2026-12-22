@@ -26,7 +26,8 @@ def render_banner(settings: Settings) -> str:
             "  - aliexpress: official API "
             + ("(keys configured)" if settings.aliexpress_configured else "(keys missing)"),
             f"Database: {settings.database_path}",
-            "Notifications: Not configured yet.",
+            "Notifications: "
+            + (f"ntfy at {settings.ntfy_server}" if settings.notifications_configured else "not configured (set NTFY_TOPIC)"),
         ]
     )
 

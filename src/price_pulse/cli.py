@@ -8,6 +8,9 @@
     price-pulse pause ID | resume ID
     price-pulse remove ID [--yes]
     price-pulse check ID [--html saved.html]
+    price-pulse alerts [ID]          alert history
+    price-pulse notify-test          send a test notification
+    price-pulse retry-alerts         re-send alerts that failed to deliver
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from typing import TextIO
 from price_pulse.app import App, build_app
 from price_pulse.config import ConfigError, Settings, load_settings
 from price_pulse.core.exceptions import PricePulseError
-from price_pulse.core.history import PriceRecord
+from price_pulse.core.history import NotificationRecord, NotificationStatus, PriceRecord
 from price_pulse.core.money import format_money
 from price_pulse.core.price_engine import ObservationStatus, PriceAnalysis, PriceDirection
 from price_pulse.core.products import ProductStatus, TrackedProduct
@@ -92,6 +95,12 @@ def _analysis_lines(a: PriceAnalysis) -> list[str]:
     return lines
 
 
+def _alert_line(n: NotificationRecord) -> str:
+    when = n.created_at.astimezone().strftime("%Y-%m-%d %H:%M")
+    detail = f"  last error: {n.last_error}" if n.status is not NotificationStatus.SENT and n.last_error else ""
+    return f"  #{n.id}  {when}  product {n.product_id}  {n.status.value} (attempts: {n.attempts}){detail}"
+
+
 def _record_line(r: PriceRecord) -> str:
     when = r.checked_at.astimezone().strftime("%Y-%m-%d %H:%M")  # stored in UTC, shown in local time
     return f"  {when}  {format_money(r.price, r.currency):>20}  {_availability(r.available)}  ({r.source.value})"
@@ -130,9 +139,16 @@ def build_parser() -> argparse.ArgumentParser:
     rm.add_argument("id", type=int)
     rm.add_argument("--yes", action="store_true", help="don't ask for confirmation")
 
-    chk = sub.add_parser("check", help="record the current price now")
+    chk = sub.add_parser("check", help="record the current price now (and alert if the target is reached)")
     chk.add_argument("id", type=int)
     chk.add_argument("--html", help="freshly saved product page (required for Daraz)")
+
+    alerts = sub.add_parser("alerts", help="show alert history")
+    alerts.add_argument("id", type=int, nargs="?", help="only this product")
+    alerts.add_argument("--limit", type=int, default=20)
+
+    sub.add_parser("notify-test", help="send a test notification to your ntfy topic")
+    sub.add_parser("retry-alerts", help="re-send alerts that failed to deliver")
     return parser
 
 
@@ -210,14 +226,50 @@ def _cmd_remove(app: App, args: argparse.Namespace, out: TextIO, confirm: Callab
 
 
 def _cmd_check(app: App, args: argparse.Namespace, out: TextIO) -> int:
-    record = app.products.record_check(args.id, saved_html=_read_html(args.html))
-    p = app.products.get_product(args.id)
-    print(f"Recorded price for product {p.id}: {format_money(record.price, record.currency)}", file=out)
-    analysis = app.products.analyze(p.id)
+    result = app.monitor.check(args.id, saved_html=_read_html(args.html))
+    record, analysis, notify = result.record, result.analysis, result.notify
+    print(f"Recorded price for product {args.id}: {format_money(record.price, record.currency)}", file=out)
     for line in _analysis_lines(analysis):
         print(line, file=out)
     if analysis.newly_reached_target:
         print("  >>> Your target price has just been reached!", file=out)
+    if notify.delivered:
+        print("  Alert sent to your phone.", file=out)
+    elif notify.notification is not None:
+        print(f"  Alert could not be delivered: {notify.notification.last_error}", file=out)
+        print("  Run 'price-pulse retry-alerts' later.", file=out)
+    elif analysis.target_reached and notify.skipped:
+        print(f"  No alert: {notify.skipped}.", file=out)
+    return 0
+
+
+def _cmd_alerts(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    if args.id is not None:
+        app.products.get_product(args.id)
+        alerts = app.notifications.list_for_product(args.id)[-max(1, args.limit) :]
+    else:
+        alerts = app.notifications.list_recent(max(1, args.limit))
+    if not alerts:
+        print("No alerts yet.", file=out)
+    for n in alerts:
+        print(_alert_line(n), file=out)
+    return 0
+
+
+def _cmd_notify_test(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    app.notifier.send_test()
+    print("Test notification sent. Check the ntfy app on your phone.", file=out)
+    return 0
+
+
+def _cmd_retry_alerts(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    if not app.notifier.configured:
+        raise PricePulseError("notifications are not configured (set NTFY_TOPIC)")
+    results = app.notifier.retry_undelivered()
+    if not results:
+        print("Nothing to retry.", file=out)
+    for n in results:
+        print(_alert_line(n), file=out)
     return 0
 
 
@@ -261,6 +313,9 @@ def run(
         "resume": _cmd_resume,
         "remove": lambda a, ns, o: _cmd_remove(a, ns, o, confirm),
         "check": _cmd_check,
+        "alerts": _cmd_alerts,
+        "notify-test": _cmd_notify_test,
+        "retry-alerts": _cmd_retry_alerts,
     }
     try:
         return handlers[args.command](app, args, out)

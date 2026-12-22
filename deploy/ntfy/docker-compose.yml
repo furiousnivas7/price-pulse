@@ -1,0 +1,27 @@
+# Local ntfy server for development (Phase 06).
+#   docker compose -f deploy/ntfy/docker-compose.yml up -d
+#   open http://localhost:8080          (web app: subscribe to your topic there)
+# Production (Phase 11) adds auth, HTTPS and a pinned image version.
+services:
+  ntfy:
+    image: binwiederhier/ntfy:latest
+    container_name: price-pulse-ntfy
+    command: serve
+    environment:
+      TZ: Asia/Colombo
+    volumes:
+      - ./server.yml:/etc/ntfy/server.yml:ro
+      - ntfy-cache:/var/cache/ntfy
+    ports:
+      # Bound to this Mac only. To test from your phone on the same Wi-Fi,
+      # change to "8080:80" and use http://<your-mac-ip>:8080 in the ntfy app.
+      - "127.0.0.1:8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 http://localhost:80/v1/health -O - | grep -Eo '\"healthy\"\\s*:\\s*true' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  ntfy-cache:

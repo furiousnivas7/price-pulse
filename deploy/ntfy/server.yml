@@ -1,0 +1,9 @@
+# ntfy server config for LOCAL DEVELOPMENT ONLY (no auth: anyone who can reach
+# the port can read and post). Production config comes in Phase 11.
+base-url: "http://localhost:8080"
+cache-file: "/var/cache/ntfy/cache.db"
+cache-duration: "24h"
+
+# iPhone only: iOS needs Apple push via ntfy.sh to wake the app for a
+# self-hosted server. Uncomment to get instant notifications on iOS.
+# upstream-base-url: "https://ntfy.sh"

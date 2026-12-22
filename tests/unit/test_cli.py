@@ -179,3 +179,87 @@ def test_out_of_stock_check_output(cli):
     assert "Current price:  n/a  (out of stock)" in out
     assert "Last known:     Rs. 700.00" in out
     assert "Target reached: no (item is out of stock)" in out
+
+
+# ---------------------------------------------------------------- notifications (Phase 06)
+class _FakeNtfy:
+    def __init__(self, fail=False):
+        self.fail = fail
+        self.calls = []
+
+    def post(self, url, **kwargs):
+        from tests.conftest import FakeResponse
+
+        self.calls.append(kwargs["json"])
+        return FakeResponse(503 if self.fail else 200, json_data={"id": "m1"})
+
+
+@pytest.fixture
+def ntfy_cli(tmp_path):
+    from price_pulse.notifications import NtfyClient
+
+    db_file = tmp_path / "pp.db"
+    settings = load_settings({"NTFY_TOPIC": "pp-test", "NOTIFY_MAX_ATTEMPTS": "1"})
+    session = _FakeNtfy()
+    client = NtfyClient(server="http://localhost:8080", topic="pp-test", session=session)
+
+    def factory(s, database_path=None):
+        return build_app(s, database_path=database_path, ntfy=client)
+
+    def call(*argv):
+        out, err = io.StringIO(), io.StringIO()
+        code = run(["--db", str(db_file), *argv], settings=settings, out=out, err=err, app_factory=factory)
+        return code, out.getvalue(), err.getvalue()
+
+    return call, session, tmp_path
+
+
+def _cheaper_page(tmp_path, price="Rs. 600"):
+    page = tmp_path / "cheaper.html"
+    page.write_text((FIXTURES / "daraz_in_stock.html").read_text().replace("Rs. 700", price))
+    return str(page)
+
+
+def test_check_sends_alert_once(ntfy_cli):
+    call, session, tmp_path = ntfy_cli
+    call("add", DARAZ_URL, "--target", "650", "--html", PAGE)
+    code, out, _ = call("check", "1", "--html", _cheaper_page(tmp_path))
+    assert code == 0 and "Alert sent to your phone." in out
+    assert session.calls[0]["topic"] == "pp-test" and "Rs. 600.00" in session.calls[0]["message"]
+    code, out, _ = call("check", "1", "--html", _cheaper_page(tmp_path))
+    assert "No alert: within cooldown of the last alert." in out
+    assert len(session.calls) == 1
+    out = call("alerts")[1]
+    assert "#1" in out and "sent (attempts: 1)" in out
+
+
+def test_failed_delivery_then_retry(ntfy_cli):
+    call, session, tmp_path = ntfy_cli
+    call("add", DARAZ_URL, "--target", "650", "--html", PAGE)
+    session.fail = True
+    out = call("check", "1", "--html", _cheaper_page(tmp_path))[1]
+    assert "Alert could not be delivered: ntfy server error (HTTP 503)" in out
+    assert "failed (attempts: 1)" in call("alerts", "1")[1]
+    session.fail = False
+    out = call("retry-alerts")[1]
+    assert "sent (attempts: 2)" in out
+    assert call("retry-alerts")[1].strip() == "Nothing to retry."
+
+
+def test_notify_test_command(ntfy_cli):
+    call, session, _ = ntfy_cli
+    code, out, _ = call("notify-test")
+    assert code == 0 and "Test notification sent" in out
+    assert session.calls[0]["title"] == "Price Pulse test"
+
+
+def test_notify_test_without_configuration(cli):
+    code, _, err = cli("notify-test")
+    assert code == 1 and "not configured" in err
+
+
+def test_check_without_ntfy_explains(cli, tmp_path):
+    add_daraz(cli)
+    page = _cheaper_page(tmp_path)
+    out = cli("check", "1", "--html", page)[1]
+    assert "No alert: notifications are not configured (set NTFY_TOPIC)." in out

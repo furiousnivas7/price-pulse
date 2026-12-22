@@ -7,6 +7,7 @@ from pathlib import Path
 
 from price_pulse.adapters import ScraperManager, build_scraper_manager
 from price_pulse.config import Settings
+from price_pulse.core.monitor import Monitor
 from price_pulse.core.product_service import ProductService
 from price_pulse.database import (
     Database,
@@ -16,6 +17,7 @@ from price_pulse.database import (
     connect,
     migrate,
 )
+from price_pulse.notifications import NotificationService, NtfyClient
 
 
 @dataclass
@@ -24,12 +26,32 @@ class App:
     manager: ScraperManager
     products: ProductService
     notifications: SqliteNotificationRepository
+    notifier: NotificationService
+    monitor: Monitor
 
     def close(self) -> None:
         self.db.close()
 
 
-def build_app(settings: Settings, *, database_path: str | Path | None = None, manager: ScraperManager | None = None) -> App:
+def build_ntfy_client(settings: Settings) -> NtfyClient | None:
+    if not settings.notifications_configured:
+        return None
+    return NtfyClient(
+        server=settings.ntfy_server,
+        topic=settings.ntfy_topic,
+        token=settings.ntfy_token,
+        timeout_seconds=settings.request_timeout_seconds,
+        user_agent=settings.user_agent,
+    )
+
+
+def build_app(
+    settings: Settings,
+    *,
+    database_path: str | Path | None = None,
+    manager: ScraperManager | None = None,
+    ntfy: NtfyClient | None = None,
+) -> App:
     db = connect(database_path if database_path is not None else settings.database_path)
     migrate(db)
     manager = manager or build_scraper_manager(settings)
@@ -39,4 +61,18 @@ def build_app(settings: Settings, *, database_path: str | Path | None = None, ma
         history=SqlitePriceHistoryRepository(db),
         transaction=db.transaction,
     )
-    return App(db=db, manager=manager, products=service, notifications=SqliteNotificationRepository(db))
+    notifications = SqliteNotificationRepository(db)
+    notifier = NotificationService(
+        notifications,
+        ntfy if ntfy is not None else build_ntfy_client(settings),
+        cooldown_hours=settings.notify_cooldown_hours,
+        max_attempts=settings.notify_max_attempts,
+    )
+    return App(
+        db=db,
+        manager=manager,
+        products=service,
+        notifications=notifications,
+        notifier=notifier,
+        monitor=Monitor(service, notifier),
+    )
