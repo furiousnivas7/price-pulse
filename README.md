@@ -2,7 +2,19 @@
 
 Multi-store product price tracker with automated price-drop alerts (ntfy).
 
-**Status:** planning complete, Phase 01 (foundation) not started. See [docs/PRD.md](docs/PRD.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** Phase 01 (foundation) built. Phase 02 (scraping engine) next.
+
+## Quick start
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env          # optional; then: set -a; source .env; set +a
+python -m price_pulse.main    # or: price-pulse
+pytest -q
+```
+
+Full plan: see [docs/PRD.md](docs/PRD.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Docs
 | File | Purpose |

@@ -5,6 +5,7 @@ Track this so that when a bug appears you know which model and session wrote the
 | Date | Model | Phase/Subsystem | Notes |
 |------|-------|-----------------|-------|
 | 2026-12-23 | Claude Sonnet 5.5 | Planning: PRD and docs scaffold | No code written. |
+| 2026-12-23 | Claude Opus 5.5 | Phase 01: foundation, config, entry point | Switched with `/model opus`. |
 
 ## Plan
 - Sonnet 5.5: planning, docs, scaffolding.
