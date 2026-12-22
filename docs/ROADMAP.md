@@ -1,6 +1,6 @@
 # ROADMAP — atomic tasks (one per prompt)
 
-Master progress: **4/12 phases** (Phase 02 done apart from 2.8; Phase 05 built, awaiting verification). Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
+Master progress: **5/12 phases** (Phase 02 done apart from 2.8; Phase 06 built, awaiting verification). Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
 
 ## Phase 01 — Foundation (done, pushed f8edde6)
 - [x] 1.0 Python 3.12 installed (brew)
@@ -30,13 +30,15 @@ Master progress: **4/12 phases** (Phase 02 done apart from 2.8; Phase 05 built, 
 - [x] 4.1 Schema and migrations (user_version) · [x] 4.2 Connection (FK on, WAL, busy timeout) + transactions · [x] 4.3 Products repository · [x] 4.4 Price-history repository · [x] 4.5 Notifications repository · [x] 4.6 Persistence-across-restart test
 - [x] 4.7 `price-pulse` CLI: add, list, show, update, pause, resume, remove, check
 
-## Phase 05 — Price engine (built, awaiting user verification)
+## Phase 05 — Price engine (done, pushed ea84238)
 - [x] 5.1 Compare and target check · [x] 5.2 Change and % change · [x] 5.3 Min/max from history · [x] 5.4 Invalid-observation handling · [x] 5.5 Currency mismatch guard
 - [x] 5.6 Analysis in `price-pulse check` and `show`
 
-## Phase 06 — Notifications
-- [ ] 6.0 Run a local self-hosted ntfy (Docker) for dev
-- [ ] 6.1 ntfy client (mocked in tests) · [ ] 6.2 Message templates · [ ] 6.3 Recording attempts · [ ] 6.4 Dedupe/cooldown · [ ] 6.5 Retry/backoff
+## Phase 06 — Notifications (built, awaiting user verification)
+- [x] 6.0 Local self-hosted ntfy (`deploy/ntfy/docker-compose.yml`)
+- [x] 6.1 ntfy client (JSON publish) · [x] 6.2 Message templates · [x] 6.3 Recording attempts (schema v2) · [x] 6.4 Dedupe/cooldown · [x] 6.5 Retry/backoff
+- [x] 6.6 Monitor (read → store → analyze → alert) + CLI `alerts`, `notify-test`, `retry-alerts`
+- [ ] 6.7 Receive an alert on your phone (needs you: ntfy app)
 
 ## Phase 07 — Scheduling
 - [ ] 7.1 Monitor job · [ ] 7.2 APScheduler setup · [ ] 7.3 Per-product intervals · [ ] 7.4 No overlap, restart recovery · [ ] 7.5 Logging

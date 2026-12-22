@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-Status: Phases 01 to 05 implemented (config, core, adapters, product service, SQLite, CLI, price engine). Later modules are marked with their phase.
+Status: Phases 01 to 06 implemented (config, core, adapters, product service, SQLite, CLI, price engine, notifications). Later modules are marked with their phase.
 
 ## Layers
 ```
@@ -79,5 +79,11 @@ Order in `add_product`: validate input, then resolve URL and adapter, then dupli
 ## Database
 See [database-design.md](database-design.md). `app.build_app(settings)` opens the database, runs migrations and wires `ProductService` to the SQLite repositories with `db.transaction`. The CLI (`cli.py`) is a thin layer over `App`.
 
-## Notification idempotency
-Alert only on a transition into the below-target state, or when the cooldown has expired and the price dropped further. State is derived from the `notifications` table.
+## Notifications (Phase 06)
+```
+Monitor.check(id) -> ProductService.record_check -> analyze -> NotificationService.maybe_notify
+                                                              -> decide() (pure rules, D-036)
+                                                              -> notifications row (pending) -> NtfyClient.send
+                                                              -> mark_sent / mark_failed (+ backoff retries)
+```
+State comes entirely from the `notifications` table (last sent alert, undelivered alerts), so it survives restarts. `retry_undelivered()` re-sends failed alerts. Phase 07 runs it on a schedule.

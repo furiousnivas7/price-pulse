@@ -14,7 +14,9 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - **Phase 03 built:** `core/validation.py`, `core/products.py` (TrackedProduct, ProductStatus, ProductRepository protocol, InMemoryProductRepository), `core/product_service.py` (add/get/list/update target/interval/rename/pause/resume/remove). Adapters now declare `currency` and `supports_saved_pages`. 198 tests pass.
 - **Phase 04 built:** `database/connection.py` (Database, transactions), `database/migrations.py` (schema v1), `database/repositories.py` (SQLite products, price history, notifications), `core/history.py` (records + interfaces), `app.py` (build_app), `cli.py` (`price-pulse` commands). `ProductService` now stores the first price on add, plus `record_check()` and `price_history()`. 285 tests pass. Design notes in `docs/database-design.md`.
 - **Phase 05 built:** `core/price_engine.py` (`analyze`, `PriceAnalysis`, `PriceDirection`, `ObservationStatus`, `meets_target`, `percent_change`), `CurrencyMismatchError`, `ProductService.analyze()`. The CLI `check`/`show` print the analysis and announce a newly reached target. 313 tests pass.
-- Open: task 2.8 (real AliExpress keys).
+- **Phase 06 built:** `notifications/ntfy.py` (NtfyClient, JSON publish), `templates.py`, `service.py` (decide, NotificationService with retries), `core/monitor.py` (Monitor.check), schema v2, CLI `alerts`/`notify-test`/`retry-alerts`. 363 tests pass. Live-tested against a real ntfy in Docker (delivery, no duplicate, outage then retry).
+- Local ntfy: `docker compose -f deploy/ntfy/docker-compose.yml up -d` (it's running now on 127.0.0.1:8080; `down` to stop).
+- Open: task 2.8 (real AliExpress keys), 6.7 (phone).
 - B-001 (iCloud) is worked around by using `~/dev/price-pulse`.
   - `.venv` on Python 3.12.16, `pip install -e ".[dev]"` works.
   - `src/price_pulse/` with `config.py` (env-only `Settings`, `ConfigError`, LKR enforced, token hidden from repr) and `main.py` (banner, exit code 1 on bad config). Console script `price-pulse`.
@@ -24,8 +26,9 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - Decided: LKR only, self-hosted ntfy, cloud server deployment (D-008 to D-010).
 
 ## Next step
-1. User verifies Phase 05, commits and pushes.
-2. Phase 06: notifications. Run a local self-hosted ntfy (Docker), ntfy client, message templates, record attempts, no duplicates (use `newly_reached_target`), retries.
+1. User verifies Phase 06 (optionally on their phone), commits and pushes.
+2. Phase 07: APScheduler, due-product selection, Monitor.check per product, retry_undelivered on a schedule, logging setup, no overlapping jobs, restart recovery, check log for failed checks (D-030).
+   Note: Daraz is saved-pages-only, so scheduled checks are useful for AliExpress. Daraz "due" products need a reminder or manual `check --html`.
 First stores are Daraz then AliExpress (D-011). Task 2.0 is a feasibility and policy check, and it needs to come before any adapter code.
 
 ## Open questions
@@ -45,3 +48,4 @@ None blocking. Cloud provider and domain come later (P-003).
 - 2026-12-23 (Opus 5.5): Cloned to ~/dev/price-pulse. Phase 02 verified there (127 passed). Phase 03 built, 198 tests pass.
 - 2026-12-23 (Opus 5.5): Phase 03 verified (pushed). Phase 04 built: SQLite + CLI, 285 tests pass, end-to-end CLI run OK.
 - 2026-12-23 (Opus 5.5): Phase 04 verified (pushed). Phase 05 built: price engine, 313 tests pass.
+- 2026-12-23 (Opus 5.5): Phase 05 verified (pushed). Phase 06 built: notifications, 363 tests pass, live ntfy test OK.

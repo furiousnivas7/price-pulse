@@ -2,7 +2,7 @@
 
 Multi-store product price tracker with automated price-drop alerts (ntfy).
 
-**Status:** Phase 05 (price comparison) built. Phase 06 (ntfy notifications) next.
+**Status:** Phase 06 (ntfy notifications) built. Phase 07 (scheduling) next.
 
 ## Quick start
 ```bash
@@ -29,6 +29,17 @@ price-pulse add "https://www.aliexpress.com/item/1005006123456789.html" --target
 ```
 
 Full plan: see [docs/PRD.md](docs/PRD.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Notifications (ntfy)
+```bash
+docker compose -f deploy/ntfy/docker-compose.yml up -d      # local ntfy on http://localhost:8080
+export NTFY_SERVER=http://localhost:8080 NTFY_TOPIC=pp-<long-random-string>
+price-pulse notify-test                                      # sends a test message
+price-pulse check 1 --html page.html                         # alerts once when the target is reached
+price-pulse alerts                                           # alert history
+price-pulse retry-alerts                                     # re-send failed alerts
+```
+Open http://localhost:8080 and subscribe to your topic to see alerts in the browser. For your phone, see `deploy/ntfy/docker-compose.yml`.
 
 ## Docs
 | File | Purpose |

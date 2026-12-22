@@ -121,6 +121,32 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-035 · 2026-12-23 · Lowest/highest include out-of-stock observations that had a price
 - Why: they're real listed prices. Unpriced observations are ignored (never 0). Revisit in Phase 09 if in-stock-only lows are wanted.
 
+## D-036 · 2026-12-23 · Alert rules (idempotency)
+1. Only when the target is reached now (≤ target, not out of stock).
+2. Never twice for the same observation.
+3. If an alert for the product is still undelivered, retry that instead of making a new one.
+4. Nothing within `NOTIFY_COOLDOWN_HOURS` (default 24) of the last sent alert.
+5. Alert on a new crossing into the target, on "reached but never alerted" (e.g. ntfy set up later), or when cheaper than the last alert ("dropped again").
+- Why: the PRD example of 5 checks below target gives 1 alert (tested). Re-crossing after a rise does alert again, but the cooldown stops flapping prices from spamming.
+
+## D-037 · 2026-12-23 · ntfy JSON publishing
+- Why: header-based publishing can't carry non-ASCII product names (e.g. Sinhala) in the Title header. JSON to the server root can. Token sent as `Authorization: Bearer`.
+
+## D-038 · 2026-12-23 · Retries: exponential backoff, capped
+- Why: timeouts, network errors, 429 and 5xx are retried (2s, 4s, …) up to `NOTIFY_MAX_ATTEMPTS` per round. 401/403/4xx stop at once (retrying won't fix a bad token). 10 attempts maximum in total. Every attempt increments `attempts` and keeps `last_error`.
+
+## D-039 · 2026-12-23 · Schema v2 adds notifications.price_minor
+- Why: the "dropped again" rule needs the price of the last alert. Also the first real migration of an existing schema (tested upgrading a v1 database with data).
+
+## D-040 · 2026-12-23 · No alert when a product is added
+- Why: you're at the screen and the CLI already says "already meets your target". If notifications are on, the next check alerts anyway (rule 5: reached but never alerted).
+
+## D-041 · 2026-12-23 · Notifications off unless NTFY_TOPIC is set
+- Why: no topic means no alert records at all, so setting it up later doesn't flood you with stale alerts. Rule 5 then sends one current alert. The ntfy topic is treated as a secret (hidden from repr).
+
+## D-042 · 2026-12-23 · Local ntfy bound to 127.0.0.1, no auth (dev only)
+- Why: safe on a laptop. Auth, HTTPS and a pinned image come with the cloud deployment (Phase 11). iOS needs `upstream-base-url` for instant pushes from a self-hosted server.
+
 ## Pending
 - P-002: Streamlit vs alternatives (Phase 08).
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

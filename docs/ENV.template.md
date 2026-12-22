@@ -5,8 +5,10 @@ Copy `.env.example` to `.env` (git-ignored). Never commit `.env`. Never paste re
 | Variable | Required | Example | What it is |
 |----------|----------|---------|-----------|
 | `NTFY_SERVER` | yes (P06) | `https://ntfy.example.com` | URL of your self-hosted ntfy server. Use HTTPS in production. |
-| `NTFY_TOPIC` | yes (P06) | `pp-x8k2q9...` | Your private channel name. Make it long and random, and protect it with auth on the server. |
-| `NTFY_TOKEN` | yes in production | `tk_...` | Access token for the self-hosted server (auth enabled). |
+| `NTFY_TOPIC` | yes (P06) | `pp-x8k2q9...` | Your private channel name: letters, digits, `-` and `_`, max 64. Make it long and random. Hidden from logs. Without it, alerts are off. |
+| `NTFY_TOKEN` | yes in production | `tk_...` | Access token for the self-hosted server (auth enabled). Refused over plain http except to localhost. |
+| `NOTIFY_COOLDOWN_HOURS` | no | `24` | Minimum time between two alerts for the same product (0 = no cooldown). |
+| `NOTIFY_MAX_ATTEMPTS` | no | `3` | Delivery attempts per round (2s, 4s, … backoff). Hard cap of 10 in total. |
 | `DATABASE_PATH` | no | `data/price_pulse.db` | SQLite file location. |
 | `LOG_LEVEL` | no | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. |
 | `USER_AGENT` | no | `PricePulse/0.1 (personal project)` | Honest identifier sent with requests. |
