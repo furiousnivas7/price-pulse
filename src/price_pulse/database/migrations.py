@@ -1,0 +1,87 @@
+"""Schema migrations, versioned with SQLite's PRAGMA user_version.
+
+To change the schema, append a new script to MIGRATIONS. Never edit one that
+has already shipped: existing databases have already run it.
+
+Money is stored as INTEGER minor units (cents) so SQL MIN/MAX/ORDER BY are
+correct and no floats are ever involved (docs/DECISIONS.md D-024).
+Timestamps are UTC ISO-8601 text with microseconds, so they sort correctly.
+"""
+
+from __future__ import annotations
+
+from price_pulse.database.connection import Database
+
+V1_INITIAL = """
+CREATE TABLE products (
+    id                   INTEGER PRIMARY KEY,
+    store                TEXT    NOT NULL,
+    store_product_id     TEXT    NOT NULL,
+    url                  TEXT    NOT NULL UNIQUE,
+    name                 TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+    target_price_minor   INTEGER NOT NULL CHECK (target_price_minor > 0),
+    currency             TEXT    NOT NULL CHECK (currency IN ('LKR', 'USD')),
+    check_interval_hours INTEGER NOT NULL CHECK (check_interval_hours BETWEEN 1 AND 168),
+    status               TEXT    NOT NULL CHECK (status IN ('active', 'paused')),
+    created_at           TEXT    NOT NULL,
+    updated_at           TEXT    NOT NULL,
+    UNIQUE (store, store_product_id)
+);
+
+CREATE TABLE price_history (
+    id          INTEGER PRIMARY KEY,
+    product_id  INTEGER NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    price_minor INTEGER CHECK (price_minor IS NULL OR price_minor > 0),
+    currency    TEXT    CHECK (currency IS NULL OR currency IN ('LKR', 'USD')),
+    available   INTEGER CHECK (available IS NULL OR available IN (0, 1)),
+    checked_at  TEXT    NOT NULL,
+    source      TEXT    NOT NULL CHECK (source IN ('saved_page', 'fetched')),
+    CHECK ((price_minor IS NULL) = (currency IS NULL))
+);
+CREATE INDEX ix_price_history_product_time ON price_history (product_id, checked_at);
+
+CREATE TABLE notifications (
+    id               INTEGER PRIMARY KEY,
+    product_id       INTEGER NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    price_history_id INTEGER REFERENCES price_history (id) ON DELETE SET NULL,
+    message          TEXT    NOT NULL CHECK (length(message) > 0),
+    status           TEXT    NOT NULL CHECK (status IN ('pending', 'sent', 'failed')),
+    attempts         INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    last_error       TEXT,
+    created_at       TEXT    NOT NULL,
+    sent_at          TEXT,
+    CHECK ((status = 'sent') = (sent_at IS NOT NULL))
+);
+CREATE INDEX ix_notifications_product_time ON notifications (product_id, created_at);
+"""
+
+MIGRATIONS: tuple[str, ...] = (V1_INITIAL,)
+
+
+class SchemaVersionError(RuntimeError):
+    """The database was created by a newer version of Price Pulse."""
+
+
+def schema_version(db: Database) -> int:
+    return db.conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def migrate(db: Database) -> int:
+    """Apply any pending migrations, each in its own transaction. Returns the new version."""
+    current = schema_version(db)
+    latest = len(MIGRATIONS)
+    if current > latest:
+        raise SchemaVersionError(
+            f"database schema is v{current} but this Price Pulse only knows up to v{latest}; upgrade the app"
+        )
+    for version in range(current + 1, latest + 1):
+        with db.transaction() as conn:
+            for statement in _split_statements(MIGRATIONS[version - 1]):
+                conn.execute(statement)
+            conn.execute(f"PRAGMA user_version = {version}")
+    return schema_version(db)
+
+
+def _split_statements(script: str) -> list[str]:
+    # executescript() would COMMIT our transaction, so run statements one by one.
+    return [s.strip() for s in script.split(";") if s.strip()]
