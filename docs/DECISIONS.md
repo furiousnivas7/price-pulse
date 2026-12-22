@@ -45,6 +45,16 @@ Format: ID · date · decision · why · alternatives · status.
 ## D-013 · 2026-12-23 · Console script `price-pulse`
 - Why: after `pip install -e .`, the app runs as `price-pulse` as well as `python -m price_pulse.main`. Useful later for Docker and systemd.
 
+## D-014 · 2026-12-23 · Feasibility report for Daraz and AliExpress (task 2.0)
+Findings (checked 2026-12-23):
+- **Daraz.lk robots.txt:** `/products/*.html` is not disallowed. `/catalog/` (search), `/checkout/`, `/cart/` and any URL with `from=` are disallowed.
+- **Daraz.lk Terms of Use:** the site license excludes "any collection and use of any product listings, descriptions, or prices ... or any use of data mining, robots, or similar data gathering and extraction tools". **Automated price collection is against the terms.**
+- **Daraz technical:** one test fetch of a product page returned 200 with the price in the raw HTML (`Rs. 700`, JSON-LD and `__moduleData__`), plus anti-bot markers. Daraz Open Platform is a seller-only API (your own listings), so it doesn't help a buyer.
+- **AliExpress robots.txt:** `/item/<id>.html` is not disallowed. `/product/*`, `/productdetail/*`, `/api/*`, `/i/api/*` and the mobile item API are.
+- **AliExpress Terms of Use:** forbids "systematic retrieval of Site Content ... (whether through robots, spiders, automatic devices or manual processes) without written permission".
+- **AliExpress official route:** Affiliate API on the AliExpress Open Platform (product detail with sale price). Needs an affiliate account and an app key and secret. `target_currency` defaults to USD, and the third-party docs we found don't list LKR.
+Status: waiting for the user's choice of access route per store, and the currency rule for AliExpress.
+
 ## Pending
 - P-002: Streamlit vs alternatives (Phase 08).
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

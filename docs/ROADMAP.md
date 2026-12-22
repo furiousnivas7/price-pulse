@@ -1,18 +1,18 @@
 # ROADMAP — atomic tasks (one per prompt)
 
-Master progress: **0/12 phases** (Phase 01 built, counts once you've pushed and verified it). Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
+Master progress: **1/12 phases**. Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
 
-## Phase 01 — Foundation (built, awaiting user verification)
+## Phase 01 — Foundation (done, pushed f8edde6)
 - [x] 1.0 Python 3.12 installed (brew)
 - [x] 1.1 Create the venv with `python3.12 -m venv .venv`
 - [x] 1.2 Create the `src/price_pulse/...` directory structure
 - [x] 1.3 `pyproject.toml`, `requirements.txt`, `.gitignore`, `.env.example`
 - [x] 1.4 `config.py` (env loading) and `main.py` entry point that prints a banner
 - [x] 1.5 A smoke test (`import price_pulse`, `main()` runs)
-- [ ] 1.6 Commits and push (the user runs them)
+- [x] 1.6 Commits and push (the user runs them)
 
-## Phase 02 — Scraping engine (not started)
-- [ ] 2.0 Review access policy and technical feasibility for Daraz and AliExpress (robots.txt, ToS, official APIs, JS rendering, LKR pricing). Record the outcome in DECISIONS.md
+## Phase 02 — Scraping engine (in progress: blocked on the user's decision from task 2.0)
+- [x] 2.0 (report delivered, see D-014, waiting for user decision) Review access policy and technical feasibility for Daraz and AliExpress (robots.txt, ToS, official APIs, JS rendering, LKR pricing). Record the outcome in DECISIONS.md
 - [ ] 2.1 `ProductData` model and the exception hierarchy
 - [ ] 2.2 `validate_url` (scheme, allowlist, SSRF) and tests
 - [ ] 2.3 `BaseScraper`, the registry and `ScraperManager`
