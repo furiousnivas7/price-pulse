@@ -1,0 +1,28 @@
+{
+  "aliexpress_affiliate_productdetail_get_response": {
+    "resp_result": {
+      "resp_code": 200,
+      "resp_msg": "Call succeeds",
+      "result": {
+        "current_record_count": 1,
+        "products": {
+          "product": [
+            {
+              "product_id": 1005006123456789,
+              "product_title": "Wireless Bluetooth Earbuds with Charging Case",
+              "product_detail_url": "https://www.aliexpress.com/item/1005006123456789.html",
+              "target_sale_price": "12.99",
+              "target_sale_price_currency": "USD",
+              "target_original_price": "25.98",
+              "target_original_price_currency": "USD",
+              "sale_price": "12.99",
+              "sale_price_currency": "USD",
+              "discount": "50%"
+            }
+          ]
+        }
+      }
+    },
+    "request_id": "synthetic-0001"
+  }
+}

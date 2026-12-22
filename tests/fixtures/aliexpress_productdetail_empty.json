@@ -1,0 +1,13 @@
+{
+  "aliexpress_affiliate_productdetail_get_response": {
+    "resp_result": {
+      "resp_code": 200,
+      "resp_msg": "Call succeeds",
+      "result": {
+        "current_record_count": 0,
+        "products": {}
+      }
+    },
+    "request_id": "synthetic-0002"
+  }
+}

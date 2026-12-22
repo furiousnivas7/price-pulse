@@ -20,7 +20,10 @@ def render_banner(settings: Settings) -> str:
             "Application initialized successfully.",
             f"Allowed stores: {', '.join(settings.allowed_hosts)}",
             f"Currency: {settings.default_currency}",
-            "Website adapters: Not implemented yet.",
+            "Website adapters:",
+            "  - daraz: saved pages only (live fetching disabled)",
+            "  - aliexpress: official API "
+            + ("(keys configured)" if settings.aliexpress_configured else "(keys missing)"),
             "Database: Not initialized yet.",
             "Notifications: Not configured yet.",
         ]
