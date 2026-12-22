@@ -1,0 +1,13 @@
+# MODELS — which AI built which subsystem
+
+Track this so that when a bug appears you know which model and session wrote the code.
+
+| Date | Model | Phase/Subsystem | Notes |
+|------|-------|-----------------|-------|
+| 2026-12-23 | Claude Sonnet 5.5 | Planning: PRD and docs scaffold | No code written. |
+
+## Plan
+- Sonnet 5.5: planning, docs, scaffolding.
+- Opus or Fable: development, starting with Phase 01. Switch models with `/model` in Claude Code. Record each switch here.
+- Use the strongest model for architecture and tricky logic (price parsing, idempotency, scheduler recovery). A cheaper model is fine for docs and boilerplate.
+- Cross-check: have a different model review the diff for critical modules (price engine, notifications).

@@ -1,0 +1,54 @@
+# ROADMAP — atomic tasks (one per prompt)
+
+Master progress: **0/12 phases**. Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
+
+## Phase 01 — Foundation (not started)
+- [x] 1.0 Python 3.12 installed (brew)
+- [ ] 1.1 Create the venv with `python3.12 -m venv .venv`
+- [ ] 1.2 Create the `src/price_pulse/...` directory structure
+- [ ] 1.3 `pyproject.toml`, `requirements.txt`, `.gitignore`, `.env.example`
+- [ ] 1.4 `config.py` (env loading) and `main.py` entry point that prints a banner
+- [ ] 1.5 A smoke test (`import price_pulse`, `main()` runs)
+- [ ] 1.6 Initial commit and push
+
+## Phase 02 — Scraping engine (not started)
+- [ ] 2.0 Review access policy and technical feasibility for Daraz and AliExpress (robots.txt, ToS, official APIs, JS rendering, LKR pricing). Record the outcome in DECISIONS.md
+- [ ] 2.1 `ProductData` model and the exception hierarchy
+- [ ] 2.2 `validate_url` (scheme, allowlist, SSRF) and tests
+- [ ] 2.3 `BaseScraper`, the registry and `ScraperManager`
+- [ ] 2.4 Price and currency parsing utility (many formats) and tests
+- [ ] 2.5 Daraz adapter with saved fixtures and tests
+- [ ] 2.6 AliExpress adapter with fixtures and tests
+- [ ] 2.7 HTTP client wrapper (timeout, UA, rate limit, 403/429 handling)
+
+## Phase 03 — Product management
+- [ ] 3.1 Validation functions (target price, interval) · [ ] 3.2 ProductService CRUD against an in-memory repo · [ ] 3.3 Pause/resume · [ ] 3.4 Duplicate prevention
+
+## Phase 04 — Database
+- [ ] 4.1 schema.sql and migrations bootstrap · [ ] 4.2 Connection (FK on, WAL) · [ ] 4.3 Products repository · [ ] 4.4 Price-history repository · [ ] 4.5 Notifications repository · [ ] 4.6 Persistence-across-restart test
+
+## Phase 05 — Price engine
+- [ ] 5.1 Compare and target check · [ ] 5.2 Change and % change · [ ] 5.3 Min/max from history · [ ] 5.4 Invalid-observation handling · [ ] 5.5 Currency mismatch guard
+
+## Phase 06 — Notifications
+- [ ] 6.0 Run a local self-hosted ntfy (Docker) for dev
+- [ ] 6.1 ntfy client (mocked in tests) · [ ] 6.2 Message templates · [ ] 6.3 Recording attempts · [ ] 6.4 Dedupe/cooldown · [ ] 6.5 Retry/backoff
+
+## Phase 07 — Scheduling
+- [ ] 7.1 Monitor job · [ ] 7.2 APScheduler setup · [ ] 7.3 Per-product intervals · [ ] 7.4 No overlap, restart recovery · [ ] 7.5 Logging
+
+## Phase 08 — Dashboard
+- [ ] 8.1 Overview · [ ] 8.2 Add product · [ ] 8.3 My products · [ ] 8.4 Price history chart · [ ] 8.5 Alerts · [ ] 8.6 Settings
+
+## Phase 09 — Analytics
+- [ ] 9.1 min/max/avg · [ ] 9.2 Volatility and trend · [ ] 9.3 Cross-store comparison · [ ] 9.4 Observed vs estimate labelling
+
+## Phase 10 — Reliability, security, testing
+- [ ] 10.1 Failure-scenario tests (403/429, timeouts, DB lock, ntfy down, restart mid-job) · [ ] 10.2 Security pass (SSRF, secrets, logging) · [ ] 10.3 Coverage review
+
+## Phase 11 — Deployment
+- [ ] 11.0 Choose the cloud provider and domain (P-003)
+- [ ] 11.1 Dockerfile + docker-compose (app + ntfy + reverse proxy/HTTPS) · [ ] 11.2 Persistent volume for the DB · [ ] 11.3 Process management and restart policy · [ ] 11.4 Backups · [ ] 11.5 deployment.md
+
+## Phase 12 — Release
+- [ ] 12.1 README · [ ] 12.2 CHANGELOG, CONTRIBUTING · [ ] 12.3 docs set · [ ] 12.4 Tag and GitHub release · [ ] 12.5 Final deployment verification
