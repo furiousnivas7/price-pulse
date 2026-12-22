@@ -13,6 +13,7 @@ from price_pulse.adapters.registry import ScraperManager
 from price_pulse.core.exceptions import DuplicateProductError, TrackedProductNotFoundError, ValidationError
 from price_pulse.core.history import ObservationSource, PriceHistoryRepository, PriceRecord
 from price_pulse.core.models import ProductData
+from price_pulse.core.price_engine import PriceAnalysis, analyze, meets_target
 from price_pulse.core.products import ProductRepository, ProductStatus, TrackedProduct
 from price_pulse.core.validation import (
     DEFAULT_INTERVAL_HOURS,
@@ -35,7 +36,7 @@ class AddProductResult:
     @property
     def target_already_met(self) -> bool:
         obs = self.observation
-        return obs.has_price and obs.price <= self.product.target_price  # type: ignore[operator]
+        return meets_target(obs.price, self.product.target_price, obs.available)
 
 
 class ProductService:
@@ -122,6 +123,12 @@ class ProductService:
     def price_history(self, product_id: int, limit: int | None = None) -> list[PriceRecord]:
         self.get_product(product_id)
         return self._history.list_for_product(product_id, limit) if self._history else []
+
+    def analyze(self, product_id: int) -> PriceAnalysis:
+        """Compare the latest observation with the history and the target."""
+        product = self.get_product(product_id)
+        history = self._history.list_for_product(product_id) if self._history else []
+        return analyze(product, history)
 
     def _observe(
         self, adapter: BaseScraper, url: str, saved_html: str | None
