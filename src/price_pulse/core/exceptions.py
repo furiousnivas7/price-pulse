@@ -31,6 +31,10 @@ class DuplicateProductError(PricePulseError):
         self.existing_id = existing_id
 
 
+class CurrencyMismatchError(PricePulseError):
+    """Prices in different currencies were about to be compared."""
+
+
 class TrackedProductNotFoundError(PricePulseError):
     """No tracked product has the given id."""
 
