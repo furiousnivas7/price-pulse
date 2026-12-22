@@ -8,4 +8,5 @@ Add a row after every reviewed and approved commit.
 | 2026-12-23 | ca1bcf3..f8edde6 | Phase 01 | gitignore, env example, pyproject, package structure, config + entry point, tests | 11 passed | user | Opus 5.5 |
 | 2026-12-23 | 17c6114..f369223 | Phase 02 | feasibility report, core models/parsing/validation/http, adapter registry, Daraz + AliExpress adapters, fixtures | 127 passed | user | Opus 5.5 |
 | 2026-12-23 | 2142453..10dd0d3 | Phase 03 | validation, tracked product model + in-memory repo, product service (CRUD, pause/resume, duplicates) | 198 passed | user | Opus 5.5 |
-| 2026-12-23 | _pending_ | Phase 04 | SQLite schema + migrations, repositories, transactions, price checks, CLI | 285 passed | pending | Opus 5.5 |
+| 2026-12-23 | 53dbb7f..2d5eeea | Phase 04 | SQLite schema + migrations, repositories, transactions, price checks, CLI | 285 passed | user | Opus 5.5 |
+| 2026-12-23 | _pending_ | Phase 05 | price engine, analysis in service + CLI | 313 passed | pending | Opus 5.5 |

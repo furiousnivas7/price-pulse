@@ -2,7 +2,7 @@
 
 Multi-store product price tracker with automated price-drop alerts (ntfy).
 
-**Status:** Phase 04 (database + command-line tool) built. Phase 05 (price comparison) next.
+**Status:** Phase 05 (price comparison) built. Phase 06 (ntfy notifications) next.
 
 ## Quick start
 ```bash

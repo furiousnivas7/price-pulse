@@ -106,6 +106,21 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-030 · 2026-12-23 · A failed check stores nothing in price_history
 - Why: price_history holds real observations only (PRD). Failed-check counts for the dashboard will come from a check log in Phase 07.
 
+## D-031 · 2026-12-23 · Price engine is pure functions
+- Why: `core/price_engine.analyze(product, history)` has no I/O, so every rule is unit-testable with plain lists. The service loads history and calls it.
+
+## D-032 · 2026-12-23 · "Target reached" = price ≤ target AND not out of stock
+- Why: you can't buy an out-of-stock item at any price. Unknown stock (AliExpress API) is not "out of stock", so it can reach the target.
+
+## D-033 · 2026-12-23 · "Newly reached" compares with the observation just before
+- Why: Phase 06 alerts on `newly_reached_target`. Staying below target doesn't re-alert. Going out of stock and coming back at target does, because that's useful news. The price *change* is still measured against the last priced observation.
+
+## D-034 · 2026-12-23 · Percent change rounded half-up to 2 places
+- Why: matches how people read percentages (0.005% shows as 0.01%). The PRD example 235,000 → 215,000 gives -8.51%.
+
+## D-035 · 2026-12-23 · Lowest/highest include out-of-stock observations that had a price
+- Why: they're real listed prices. Unpriced observations are ignored (never 0). Revisit in Phase 09 if in-stock-only lows are wanted.
+
 ## Pending
 - P-002: Streamlit vs alternatives (Phase 08).
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

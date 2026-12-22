@@ -9,6 +9,7 @@ Track this so that when a bug appears you know which model and session wrote the
 | 2026-12-23 | Claude Opus 5.5 | Phase 02: scraping engine, Daraz + AliExpress adapters | Daraz parser written against a real page. AliExpress API shape unverified. |
 | 2026-12-23 | Claude Opus 5.5 | Phase 03: product management | In-memory repository. SQLite comes in Phase 04. |
 | 2026-12-23 | Claude Opus 5.5 | Phase 04: database, CLI | Repository contract tests run on both implementations. |
+| 2026-12-23 | Claude Opus 5.5 | Phase 05: price comparison engine | Worth a second-model review (see Plan). |
 
 ## Plan
 - Sonnet 5.5: planning, docs, scaffolding.

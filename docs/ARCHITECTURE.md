@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-Status: Phases 01 to 04 implemented (config, core, adapters, product service, SQLite, CLI). Later modules are marked with their phase.
+Status: Phases 01 to 05 implemented (config, core, adapters, product service, SQLite, CLI, price engine). Later modules are marked with their phase.
 
 ## Layers
 ```
@@ -65,8 +65,16 @@ class ProductRepository(Protocol):          # core/products.py: InMemory now, SQ
 ```
 Order in `add_product`: validate input, then resolve URL and adapter, then duplicate check, then extract (API call or saved page), then save. Nothing is saved if any step fails.
 
+## Price engine (Phase 05)
+`core/price_engine.analyze(product, history) -> PriceAnalysis`: pure, with no I/O.
+- `current_price`, `previous_price` (last *priced* observation), `change`, `change_percent`, `direction`
+- `lowest_price`, `highest_price`, `observations`, `is_new_low`
+- `status`: no_data / priced / out_of_stock / no_price
+- `target_reached` (≤ target and not out of stock), `newly_reached_target` (drives alerts in P06), `gap_to_target`
+- Raises `CurrencyMismatchError` if any record's currency differs from the product's.
+
 ## Error model
-`InvalidURLError`, `UnsupportedStoreError`, `ValidationError`, `DuplicateProductError`, `TrackedProductNotFoundError`, and `ScrapeError` with subclasses `FetchError` > `BlockedError` (403/429), `ProductNotFoundError`, `ParseError` > `PriceMissingError`, `LiveAccessDisabledError`, `ApiError`. The monitor catches these, records a failed check, and never alerts on them.
+`InvalidURLError`, `UnsupportedStoreError`, `ValidationError`, `CurrencyMismatchError`, `DuplicateProductError`, `TrackedProductNotFoundError`, and `ScrapeError` with subclasses `FetchError` > `BlockedError` (403/429), `ProductNotFoundError`, `ParseError` > `PriceMissingError`, `LiveAccessDisabledError`, `ApiError`. The monitor catches these, records a failed check, and never alerts on them.
 
 ## Database
 See [database-design.md](database-design.md). `app.build_app(settings)` opens the database, runs migrations and wires `ProductService` to the SQLite repositories with `db.transaction`. The CLI (`cli.py`) is a thin layer over `App`.

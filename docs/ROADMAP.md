@@ -1,6 +1,6 @@
 # ROADMAP — atomic tasks (one per prompt)
 
-Master progress: **3/12 phases** (Phase 02 done apart from 2.8; Phase 04 built, awaiting verification). Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
+Master progress: **4/12 phases** (Phase 02 done apart from 2.8; Phase 05 built, awaiting verification). Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
 
 ## Phase 01 — Foundation (done, pushed f8edde6)
 - [x] 1.0 Python 3.12 installed (brew)
@@ -26,12 +26,13 @@ Master progress: **3/12 phases** (Phase 02 done apart from 2.8; Phase 04 built, 
 - [x] 3.1 Validation functions (target price, interval, name) · [x] 3.2 ProductService CRUD against an in-memory repo · [x] 3.3 Pause/resume · [x] 3.4 Duplicate prevention
 - [x] 3.5 CLI for product management (built in Phase 04, D-028)
 
-## Phase 04 — Database (built, awaiting user verification)
+## Phase 04 — Database (done, pushed 2d5eeea)
 - [x] 4.1 Schema and migrations (user_version) · [x] 4.2 Connection (FK on, WAL, busy timeout) + transactions · [x] 4.3 Products repository · [x] 4.4 Price-history repository · [x] 4.5 Notifications repository · [x] 4.6 Persistence-across-restart test
 - [x] 4.7 `price-pulse` CLI: add, list, show, update, pause, resume, remove, check
 
-## Phase 05 — Price engine
-- [ ] 5.1 Compare and target check · [ ] 5.2 Change and % change · [ ] 5.3 Min/max from history · [ ] 5.4 Invalid-observation handling · [ ] 5.5 Currency mismatch guard
+## Phase 05 — Price engine (built, awaiting user verification)
+- [x] 5.1 Compare and target check · [x] 5.2 Change and % change · [x] 5.3 Min/max from history · [x] 5.4 Invalid-observation handling · [x] 5.5 Currency mismatch guard
+- [x] 5.6 Analysis in `price-pulse check` and `show`
 
 ## Phase 06 — Notifications
 - [ ] 6.0 Run a local self-hosted ntfy (Docker) for dev
