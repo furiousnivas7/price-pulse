@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-Status: target design. Nothing is implemented yet, and each module is marked with the phase that builds it.
+Status: Phase 01 and 02 implemented (config, core, adapters). Later modules are marked with their phase.
 
 ## Layers
 ```
@@ -35,20 +35,26 @@ tests/ unit/ integration/ fixtures/
 ```python
 @dataclass(frozen=True)
 class ProductData:
+    store: str                 # "daraz" | "aliexpress"
+    store_product_id: str
+    url: str                   # normalized: https, no query
     title: str
-    price: Decimal | None      # None = could not extract (never 0)
-    currency: str | None
-    url: str
-    available: bool | None
+    price: Decimal | None      # None only for an unpriced, out-of-stock product. Never 0.
+    currency: str | None       # LKR (Daraz) or USD (AliExpress)
+    available: bool | None     # None = source doesn't say
 
 class BaseScraper(ABC):
-    hosts: tuple[str, ...]
+    store: ClassVar[str]
+    hosts: ClassVar[tuple[str, ...]]
+    def product_id_from_url(self, url: str) -> str: ...
     def extract_product(self, url: str) -> ProductData: ...
+
+# Adding a store: one module with @register_adapter, imported in adapters/__init__.py
 ```
-`ScraperManager.get(url)` picks the adapter by host from the registry. Unsupported hosts raise `UnsupportedStoreError`.
+`ScraperManager.resolve(url)` validates the URL, then picks the adapter by host. `extract(url)` runs it. Unsupported hosts raise `UnsupportedStoreError`.
 
 ## Error model
-`InvalidURLError`, `UnsupportedStoreError`, `ScrapeError` (network, blocked, parse), `PriceMissingError`. The monitor catches these, records a failed check, and never alerts on them.
+`InvalidURLError`, `UnsupportedStoreError`, and `ScrapeError` with subclasses `FetchError` > `BlockedError` (403/429), `ProductNotFoundError`, `ParseError` > `PriceMissingError`, `LiveAccessDisabledError`, `ApiError`. The monitor catches these, records a failed check, and never alerts on them.
 
 ## Database
 See PRD section 8. Foreign keys are ON (`PRAGMA foreign_keys=ON`), `url` is UNIQUE, and there is an index on `price_history(product_id, checked_at)`.

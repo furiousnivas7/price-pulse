@@ -11,15 +11,16 @@ Master progress: **1/12 phases**. Tick a task only when its tests pass. Mark a p
 - [x] 1.5 A smoke test (`import price_pulse`, `main()` runs)
 - [x] 1.6 Commits and push (the user runs them)
 
-## Phase 02 — Scraping engine (in progress: blocked on the user's decision from task 2.0)
-- [x] 2.0 (report delivered, see D-014, waiting for user decision) Review access policy and technical feasibility for Daraz and AliExpress (robots.txt, ToS, official APIs, JS rendering, LKR pricing). Record the outcome in DECISIONS.md
-- [ ] 2.1 `ProductData` model and the exception hierarchy
-- [ ] 2.2 `validate_url` (scheme, allowlist, SSRF) and tests
-- [ ] 2.3 `BaseScraper`, the registry and `ScraperManager`
-- [ ] 2.4 Price and currency parsing utility (many formats) and tests
-- [ ] 2.5 Daraz adapter with saved fixtures and tests
-- [ ] 2.6 AliExpress adapter with fixtures and tests
-- [ ] 2.7 HTTP client wrapper (timeout, UA, rate limit, 403/429 handling)
+## Phase 02 — Scraping engine (built, AliExpress waiting for a live-API check)
+- [x] 2.0 (D-014, decided in D-015 to D-017) Review access policy and technical feasibility for Daraz and AliExpress (robots.txt, ToS, official APIs, JS rendering, LKR pricing). Record the outcome in DECISIONS.md
+- [x] 2.1 `ProductData` model and the exception hierarchy
+- [x] 2.2 `validate_url` (scheme, allowlist, SSRF) and tests
+- [x] 2.3 `BaseScraper`, the registry and `ScraperManager`
+- [x] 2.4 Price and currency parsing utility (many formats) and tests
+- [x] 2.5 Daraz adapter with saved fixtures and tests
+- [x] 2.6 AliExpress adapter (Affiliate API) with fixtures and tests
+- [ ] 2.8 Verify the AliExpress API with real keys and save a real response as a fixture (needs you)
+- [x] 2.7 HTTP client wrapper (timeout, UA, rate limit, 403/429 handling)
 
 ## Phase 03 — Product management
 - [ ] 3.1 Validation functions (target price, interval) · [ ] 3.2 ProductService CRUD against an in-memory repo · [ ] 3.3 Pause/resume · [ ] 3.4 Duplicate prevention

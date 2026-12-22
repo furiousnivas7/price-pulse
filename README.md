@@ -2,7 +2,7 @@
 
 Multi-store product price tracker with automated price-drop alerts (ntfy).
 
-**Status:** Phase 01 (foundation) built. Phase 02 (scraping engine) next.
+**Status:** Phase 02 (scraping engine) built: Daraz (saved pages) and AliExpress (official API). Phase 03 (product management) next.
 
 ## Quick start
 ```bash

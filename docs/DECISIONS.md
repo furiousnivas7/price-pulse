@@ -25,7 +25,7 @@ Format: ID · date · decision · why · alternatives · status.
 ## D-007 · 2026-12-23 · Prefer official APIs, and scrape only where permitted
 - Why: legal and ToS risk, and reliability. A per-store access review is done before each adapter.
 
-## D-008 · 2026-12-23 · LKR only for v1
+## D-008 · 2026-12-23 · LKR only for v1 (amended by D-016)
 - Why: avoids FX conversion and rate sourcing. A non-LKR observation is treated as an error, not converted.
 
 ## D-009 · 2026-12-23 · Self-hosted ntfy
@@ -53,7 +53,25 @@ Findings (checked 2026-12-23):
 - **AliExpress robots.txt:** `/item/<id>.html` is not disallowed. `/product/*`, `/productdetail/*`, `/api/*`, `/i/api/*` and the mobile item API are.
 - **AliExpress Terms of Use:** forbids "systematic retrieval of Site Content ... (whether through robots, spiders, automatic devices or manual processes) without written permission".
 - **AliExpress official route:** Affiliate API on the AliExpress Open Platform (product detail with sale price). Needs an affiliate account and an app key and secret. `target_currency` defaults to USD, and the third-party docs we found don't list LKR.
-Status: waiting for the user's choice of access route per store, and the currency rule for AliExpress.
+Status: decided by the user on 2026-12-23, see D-015 to D-017.
+
+## D-015 · 2026-12-23 · AliExpress via the official Affiliate API
+- Why: the only permitted route (terms forbid robots). Uses `aliexpress.affiliate.productdetail.get` on the IOP gateway, signed with HMAC-SHA256.
+- Cost: needs an affiliate account and app key and secret. The API doesn't report stock, so availability is `None`.
+- Not yet verified against the live API (see BUGS.md).
+
+## D-016 · 2026-12-23 · USD allowed for AliExpress
+- Why: the API returns USD, and conversion adds a rate source we don't need yet. `SUPPORTED_CURRENCIES = {LKR, USD}`. Daraz must be LKR and AliExpress must be USD. Each product is only ever compared in its own currency, with no conversion.
+
+## D-017 · 2026-12-23 · Daraz from saved pages only
+- Why: the terms forbid automated price collection. `DarazAdapter.extract_product()` raises `LiveAccessDisabledError`. `extract_from_html()` parses pages you save in your browser. Can switch to live if Daraz gives written permission.
+- Data source: price from `__moduleData__.tracking.pdt_price`, currency from `tracking.core.currencyCode`, title and availability from JSON-LD. JSON-LD `offers.price` is used first if present.
+
+## D-018 · 2026-12-23 · No HTTP-mocking library
+- Why: a tiny `FakeSession` in `tests/conftest.py` covers what we need, so `responses` and `requests-mock` stay unapproved.
+
+## D-019 · 2026-12-23 · Query strings dropped from product URLs
+- Why: they carry tracking data, and Daraz's robots.txt disallows `from=` URLs. Product ids live in the path for both stores.
 
 ## Pending
 - P-002: Streamlit vs alternatives (Phase 08).

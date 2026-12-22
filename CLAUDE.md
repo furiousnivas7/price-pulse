@@ -13,7 +13,7 @@ Read first: `docs/PRD.md`, `docs/CONSTRAINTS.md`, `docs/HANDOVER.md`, `docs/ROAD
 6. A failed scrape is not a price. Never turn `None` into 0.
 7. No live network in unit tests. Use HTML fixtures in `tests/fixtures/`.
 8. Secrets live in env vars only. Never read, print or commit `.env`.
-9. Small focused commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). Commit only when asked.
+9. Small focused commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). Commit only when asked. The user runs commits: give simple messages and commands, about 5 commits per phase, and **never add a Co-Authored-By line**.
 10. At the end of every session, update `HANDOVER.md`, and update `BUGS.md`, `DECISIONS.md`, `DIFFS.md` and `MODELS.md` when relevant.
 
 ## Conventions

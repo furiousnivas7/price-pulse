@@ -5,4 +5,5 @@ Add a row after every reviewed and approved commit.
 | Date | Commit | Phase/Task | Summary | Tests | Approved by | Model |
 |------|--------|------------|---------|-------|-------------|-------|
 | 2026-12-23 | 91e809e | Planning | PRD, CLAUDE.md and the docs/ scaffold | n/a | user | Sonnet 5.5 |
-| 2026-12-23 | _pending_ | Phase 01 | gitignore, env example, pyproject, package structure, config + entry point, tests | 11 passed | pending | Opus 5.5 |
+| 2026-12-23 | ca1bcf3..f8edde6 | Phase 01 | gitignore, env example, pyproject, package structure, config + entry point, tests | 11 passed | user | Opus 5.5 |
+| 2026-12-23 | _pending_ | Phase 02 | feasibility report, core models/parsing/validation/http, adapter registry, Daraz + AliExpress adapters, fixtures | 127 passed | pending | Opus 5.5 |
