@@ -27,6 +27,6 @@ Read first: `docs/PRD.md`, `docs/CONSTRAINTS.md`, `docs/HANDOVER.md`, `docs/ROAD
 ```
 source .venv/bin/activate
 pip install -e ".[dev]"
-python -m price_pulse.main
+python -m price_pulse.main      # or: price-pulse --help
 pytest -q
 ```

@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-Status: Phases 01 to 03 implemented (config, core, adapters, product service). Later modules are marked with their phase.
+Status: Phases 01 to 04 implemented (config, core, adapters, product service, SQLite, CLI). Later modules are marked with their phase.
 
 ## Layers
 ```
@@ -69,7 +69,7 @@ Order in `add_product`: validate input, then resolve URL and adapter, then dupli
 `InvalidURLError`, `UnsupportedStoreError`, `ValidationError`, `DuplicateProductError`, `TrackedProductNotFoundError`, and `ScrapeError` with subclasses `FetchError` > `BlockedError` (403/429), `ProductNotFoundError`, `ParseError` > `PriceMissingError`, `LiveAccessDisabledError`, `ApiError`. The monitor catches these, records a failed check, and never alerts on them.
 
 ## Database
-See PRD section 8. Foreign keys are ON (`PRAGMA foreign_keys=ON`), `url` is UNIQUE, and there is an index on `price_history(product_id, checked_at)`.
+See [database-design.md](database-design.md). `app.build_app(settings)` opens the database, runs migrations and wires `ProductService` to the SQLite repositories with `db.transaction`. The CLI (`cli.py`) is a thin layer over `App`.
 
 ## Notification idempotency
 Alert only on a transition into the below-target state, or when the cooldown has expired and the price dropped further. State is derived from the `notifications` table.

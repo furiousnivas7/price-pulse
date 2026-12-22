@@ -12,6 +12,7 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
   - `adapters/`: `base.py`, `registry.py` (@register_adapter, ScraperManager), `daraz.py`, `aliexpress.py`, `build_scraper_manager(settings)`.
   - Fixtures documented in `tests/fixtures/README.md`. AliExpress responses are synthetic.
 - **Phase 03 built:** `core/validation.py`, `core/products.py` (TrackedProduct, ProductStatus, ProductRepository protocol, InMemoryProductRepository), `core/product_service.py` (add/get/list/update target/interval/rename/pause/resume/remove). Adapters now declare `currency` and `supports_saved_pages`. 198 tests pass.
+- **Phase 04 built:** `database/connection.py` (Database, transactions), `database/migrations.py` (schema v1), `database/repositories.py` (SQLite products, price history, notifications), `core/history.py` (records + interfaces), `app.py` (build_app), `cli.py` (`price-pulse` commands). `ProductService` now stores the first price on add, plus `record_check()` and `price_history()`. 285 tests pass. Design notes in `docs/database-design.md`.
 - Open: task 2.8 (real AliExpress keys).
 - B-001 (iCloud) is worked around by using `~/dev/price-pulse`.
   - `.venv` on Python 3.12.16, `pip install -e ".[dev]"` works.
@@ -22,8 +23,8 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - Decided: LKR only, self-hosted ntfy, cloud server deployment (D-008 to D-010).
 
 ## Next step
-1. User verifies Phase 03 in `~/dev/price-pulse` (`pytest -q`), commits and pushes.
-2. Phase 04: SQLite schema, repositories (products, price history, notifications), the persistence-across-restart test, and the product CLI (3.5).
+1. User verifies Phase 04 (`pytest -q`, try the CLI), commits and pushes.
+2. Phase 05: price comparison engine (change vs previous, % change, min/max from history, target reached, invalid observations, currency guard).
 First stores are Daraz then AliExpress (D-011). Task 2.0 is a feasibility and policy check, and it needs to come before any adapter code.
 
 ## Open questions
@@ -41,3 +42,4 @@ None blocking. Cloud provider and domain come later (P-003).
 - 2026-12-23 (Opus 5.5): Phase 01 verified (pushed). Task 2.0 feasibility done. Requests made: daraz.lk robots, home, terms, 1 product page; aliexpress.com robots. Stopped for user decision.
 - 2026-12-23 (Opus 5.5): Phase 02 built per user decisions. 127 tests pass (run outside iCloud). Found iCloud dataless-file problem (B-001).
 - 2026-12-23 (Opus 5.5): Cloned to ~/dev/price-pulse. Phase 02 verified there (127 passed). Phase 03 built, 198 tests pass.
+- 2026-12-23 (Opus 5.5): Phase 03 verified (pushed). Phase 04 built: SQLite + CLI, 285 tests pass, end-to-end CLI run OK.

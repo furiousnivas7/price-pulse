@@ -85,6 +85,27 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-023 · 2026-12-23 · Input limits
 - Target price: >0, at most 100 million, at most 2 decimals, floats refused. Interval: 1 to 168 whole hours, default 6. Name: 1 to 200 characters, whitespace collapsed. Pause and resume are idempotent.
 
+## D-024 · 2026-12-23 · Money stored as INTEGER cents
+- Why: SQL `MIN`/`MAX`/`ORDER BY` work correctly (text would sort "9" > "10"), and there are no floats. `to_minor_units` refuses fractions of a cent rather than rounding.
+
+## D-025 · 2026-12-23 · Migrations via PRAGMA user_version (no library)
+- Why: built into SQLite and enough for one app. Each migration runs in its own transaction, and a newer database is refused. Shipped migrations are never edited.
+
+## D-026 · 2026-12-23 · Deleting a product cascades to its history and notifications
+- Why: removal is an explicit user action, and orphaned rows have no use. The CLI asks for confirmation. Revisit if you want "archive" instead.
+
+## D-027 · 2026-12-23 · Explicit transactions with join-the-outer nesting
+- Why: the connection is in autocommit mode and `Database.transaction()` issues `BEGIN IMMEDIATE`. Repositories wrap their own writes, and a service or CLI can wrap several, so "add product + first price" or a multi-field `update` is all or nothing. The network read happens before the transaction opens, so it never holds a lock.
+
+## D-028 · 2026-12-23 · argparse CLI (`price-pulse`)
+- Why: standard library, no new dependency. Commands: add, list, show, update, pause, resume, remove, check. Errors print `Error: ...` and exit 1, never a traceback. History is shown in local time but stored in UTC.
+
+## D-029 · 2026-12-23 · Saved Daraz page must match the URL's item id
+- Why: with saved pages it's easy to record product A's page as product B. The adapter compares `primaryKey.itemId` (or `pdt_sku`/`mpn`) with the URL. `record_check` also requires the same SKU.
+
+## D-030 · 2026-12-23 · A failed check stores nothing in price_history
+- Why: price_history holds real observations only (PRD). Failed-check counts for the dashboard will come from a check log in Phase 07.
+
 ## Pending
 - P-002: Streamlit vs alternatives (Phase 08).
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

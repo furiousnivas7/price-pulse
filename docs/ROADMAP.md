@@ -1,6 +1,6 @@
 # ROADMAP — atomic tasks (one per prompt)
 
-Master progress: **2/12 phases** (Phase 02 done apart from 2.8; Phase 03 built, awaiting verification). Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
+Master progress: **3/12 phases** (Phase 02 done apart from 2.8; Phase 04 built, awaiting verification). Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
 
 ## Phase 01 — Foundation (done, pushed f8edde6)
 - [x] 1.0 Python 3.12 installed (brew)
@@ -22,12 +22,13 @@ Master progress: **2/12 phases** (Phase 02 done apart from 2.8; Phase 03 built, 
 - [ ] 2.8 Verify the AliExpress API with real keys and save a real response as a fixture (needs you)
 - [x] 2.7 HTTP client wrapper (timeout, UA, rate limit, 403/429 handling)
 
-## Phase 03 — Product management (built, awaiting user verification)
+## Phase 03 — Product management (done, pushed 10dd0d3)
 - [x] 3.1 Validation functions (target price, interval, name) · [x] 3.2 ProductService CRUD against an in-memory repo · [x] 3.3 Pause/resume · [x] 3.4 Duplicate prevention
-- [ ] 3.5 CLI for product management (moved to Phase 04, needs the database, D-020)
+- [x] 3.5 CLI for product management (built in Phase 04, D-028)
 
-## Phase 04 — Database
-- [ ] 4.1 schema.sql and migrations bootstrap · [ ] 4.2 Connection (FK on, WAL) · [ ] 4.3 Products repository · [ ] 4.4 Price-history repository · [ ] 4.5 Notifications repository · [ ] 4.6 Persistence-across-restart test
+## Phase 04 — Database (built, awaiting user verification)
+- [x] 4.1 Schema and migrations (user_version) · [x] 4.2 Connection (FK on, WAL, busy timeout) + transactions · [x] 4.3 Products repository · [x] 4.4 Price-history repository · [x] 4.5 Notifications repository · [x] 4.6 Persistence-across-restart test
+- [x] 4.7 `price-pulse` CLI: add, list, show, update, pause, resume, remove, check
 
 ## Phase 05 — Price engine
 - [ ] 5.1 Compare and target check · [ ] 5.2 Change and % change · [ ] 5.3 Min/max from history · [ ] 5.4 Invalid-observation handling · [ ] 5.5 Currency mismatch guard

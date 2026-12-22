@@ -2,7 +2,7 @@
 
 Multi-store product price tracker with automated price-drop alerts (ntfy).
 
-**Status:** Phase 03 (product management) built. Phase 04 (SQLite database) next.
+**Status:** Phase 04 (database + command-line tool) built. Phase 05 (price comparison) next.
 
 ## Quick start
 ```bash
@@ -12,6 +12,20 @@ pip install -e ".[dev]"
 cp .env.example .env          # optional; then: set -a; source .env; set +a
 python -m price_pulse.main    # or: price-pulse
 pytest -q
+```
+
+## Using it
+```bash
+# Daraz: save the product page in your browser (File > Save Page As > HTML only), then:
+price-pulse add "https://www.daraz.lk/products/...-i123-s456.html" --target 220000 --html ~/Downloads/page.html
+price-pulse list
+price-pulse show 1
+price-pulse check 1 --html ~/Downloads/page-today.html   # record today's price
+price-pulse update 1 --target 210000 --interval 12
+price-pulse pause 1 / resume 1 / remove 1
+
+# AliExpress (needs ALIEXPRESS_APP_KEY/SECRET in the environment):
+price-pulse add "https://www.aliexpress.com/item/1005006123456789.html" --target 15
 ```
 
 Full plan: see [docs/PRD.md](docs/PRD.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
