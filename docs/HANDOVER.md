@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-23 · by: Claude Opus 5.5
 
+**Working copy: `~/dev/price-pulse`** (cloned fresh from GitHub to get out of iCloud, B-001). The old `~/Documents/GitHub/price-pulse` folder is stale, so don't work there.
+
 ## Current state
 - Planning docs are committed (91e809e).
 - **Phase 01 done**, pushed (f8edde6).
@@ -9,8 +11,9 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
   - `core/`: `exceptions.py`, `models.py` (ProductData, Decimal-only, never 0), `money.py` (parse_price, detect_currency), `url_validation.py` (allowlist, SSRF, query dropped), `http.py` (HttpClient: timeout, UA, per-host delay, 403/429 -> BlockedError).
   - `adapters/`: `base.py`, `registry.py` (@register_adapter, ScraperManager), `daraz.py`, `aliexpress.py`, `build_scraper_manager(settings)`.
   - Fixtures documented in `tests/fixtures/README.md`. AliExpress responses are synthetic.
-- Open: task 2.8 (real AliExpress keys), plus the iCloud problem below.
-- **Environment problem (BUGS B-001):** the repo is in `~/Documents`, which iCloud syncs with "Optimize Mac Storage". Most `.venv` and some `.git` files are `dataless`, so imports hang. Tests were verified from a copy in a scratch folder. Fix before Phase 03.
+- **Phase 03 built:** `core/validation.py`, `core/products.py` (TrackedProduct, ProductStatus, ProductRepository protocol, InMemoryProductRepository), `core/product_service.py` (add/get/list/update target/interval/rename/pause/resume/remove). Adapters now declare `currency` and `supports_saved_pages`. 198 tests pass.
+- Open: task 2.8 (real AliExpress keys).
+- B-001 (iCloud) is worked around by using `~/dev/price-pulse`.
   - `.venv` on Python 3.12.16, `pip install -e ".[dev]"` works.
   - `src/price_pulse/` with `config.py` (env-only `Settings`, `ConfigError`, LKR enforced, token hidden from repr) and `main.py` (banner, exit code 1 on bad config). Console script `price-pulse`.
   - 11 unit tests pass (`tests/unit/test_smoke.py`, `tests/unit/test_config.py`).
@@ -19,9 +22,8 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - Decided: LKR only, self-hosted ntfy, cloud server deployment (D-008 to D-010).
 
 ## Next step
-1. User fixes the iCloud problem (move the repo out of `~/Documents`, or turn off Optimize Mac Storage).
-2. User verifies Phase 02 locally (`pytest -q`).
-3. Phase 03 (product management). Task 2.8 can happen whenever you have AliExpress keys.
+1. User verifies Phase 03 in `~/dev/price-pulse` (`pytest -q`), commits and pushes.
+2. Phase 04: SQLite schema, repositories (products, price history, notifications), the persistence-across-restart test, and the product CLI (3.5).
 First stores are Daraz then AliExpress (D-011). Task 2.0 is a feasibility and policy check, and it needs to come before any adapter code.
 
 ## Open questions
@@ -38,3 +40,4 @@ None blocking. Cloud provider and domain come later (P-003).
 - 2026-12-23 (Opus 5.5): Phase 01 built. 11 tests pass. User will run 5 commits and push.
 - 2026-12-23 (Opus 5.5): Phase 01 verified (pushed). Task 2.0 feasibility done. Requests made: daraz.lk robots, home, terms, 1 product page; aliexpress.com robots. Stopped for user decision.
 - 2026-12-23 (Opus 5.5): Phase 02 built per user decisions. 127 tests pass (run outside iCloud). Found iCloud dataless-file problem (B-001).
+- 2026-12-23 (Opus 5.5): Cloned to ~/dev/price-pulse. Phase 02 verified there (127 passed). Phase 03 built, 198 tests pass.

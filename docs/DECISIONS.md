@@ -73,6 +73,18 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-019 · 2026-12-23 · Query strings dropped from product URLs
 - Why: they carry tracking data, and Daraz's robots.txt disallows `from=` URLs. Product ids live in the path for both stores.
 
+## D-020 · 2026-12-23 · Repository interface, in-memory first, CLI in Phase 04
+- Why: `ProductService` depends on a `ProductRepository` protocol, so Phase 04 swaps in SQLite without touching the service. A CLI on an in-memory store would forget everything between runs, so the CLI comes with the database.
+
+## D-021 · 2026-12-23 · Target currency is the store's currency
+- Why: each adapter declares `currency` (Daraz LKR, AliExpress USD). The target price is stored in that currency, so a comparison never mixes currencies.
+
+## D-022 · 2026-12-23 · Duplicate = same normalized URL OR same store + product id
+- Why: `daraz.lk` vs `www.daraz.lk`, or added tracking params, are the same product. The check runs before any fetch or API call. A different SKU of the same Daraz item is a different product.
+
+## D-023 · 2026-12-23 · Input limits
+- Target price: >0, at most 100 million, at most 2 decimals, floats refused. Interval: 1 to 168 whole hours, default 6. Name: 1 to 200 characters, whitespace collapsed. Pause and resume are idempotent.
+
 ## Pending
 - P-002: Streamlit vs alternatives (Phase 08).
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

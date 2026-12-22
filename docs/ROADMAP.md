@@ -1,6 +1,6 @@
 # ROADMAP — atomic tasks (one per prompt)
 
-Master progress: **1/12 phases**. Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
+Master progress: **2/12 phases** (Phase 02 done apart from 2.8; Phase 03 built, awaiting verification). Tick a task only when its tests pass. Mark a phase done only after the user verifies it.
 
 ## Phase 01 — Foundation (done, pushed f8edde6)
 - [x] 1.0 Python 3.12 installed (brew)
@@ -11,7 +11,7 @@ Master progress: **1/12 phases**. Tick a task only when its tests pass. Mark a p
 - [x] 1.5 A smoke test (`import price_pulse`, `main()` runs)
 - [x] 1.6 Commits and push (the user runs them)
 
-## Phase 02 — Scraping engine (built, AliExpress waiting for a live-API check)
+## Phase 02 — Scraping engine (done, pushed f369223; only 2.8 open)
 - [x] 2.0 (D-014, decided in D-015 to D-017) Review access policy and technical feasibility for Daraz and AliExpress (robots.txt, ToS, official APIs, JS rendering, LKR pricing). Record the outcome in DECISIONS.md
 - [x] 2.1 `ProductData` model and the exception hierarchy
 - [x] 2.2 `validate_url` (scheme, allowlist, SSRF) and tests
@@ -22,8 +22,9 @@ Master progress: **1/12 phases**. Tick a task only when its tests pass. Mark a p
 - [ ] 2.8 Verify the AliExpress API with real keys and save a real response as a fixture (needs you)
 - [x] 2.7 HTTP client wrapper (timeout, UA, rate limit, 403/429 handling)
 
-## Phase 03 — Product management
-- [ ] 3.1 Validation functions (target price, interval) · [ ] 3.2 ProductService CRUD against an in-memory repo · [ ] 3.3 Pause/resume · [ ] 3.4 Duplicate prevention
+## Phase 03 — Product management (built, awaiting user verification)
+- [x] 3.1 Validation functions (target price, interval, name) · [x] 3.2 ProductService CRUD against an in-memory repo · [x] 3.3 Pause/resume · [x] 3.4 Duplicate prevention
+- [ ] 3.5 CLI for product management (moved to Phase 04, needs the database, D-020)
 
 ## Phase 04 — Database
 - [ ] 4.1 schema.sql and migrations bootstrap · [ ] 4.2 Connection (FK on, WAL) · [ ] 4.3 Products repository · [ ] 4.4 Price-history repository · [ ] 4.5 Notifications repository · [ ] 4.6 Persistence-across-restart test

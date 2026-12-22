@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-Status: Phase 01 and 02 implemented (config, core, adapters). Later modules are marked with their phase.
+Status: Phases 01 to 03 implemented (config, core, adapters, product service). Later modules are marked with their phase.
 
 ## Layers
 ```
@@ -53,8 +53,20 @@ class BaseScraper(ABC):
 ```
 `ScraperManager.resolve(url)` validates the URL, then picks the adapter by host. `extract(url)` runs it. Unsupported hosts raise `UnsupportedStoreError`.
 
+## Product management (Phase 03)
+```python
+class ProductService:                        # core/product_service.py
+    add_product(url, target_price, *, check_interval_hours=6, name=None, saved_html=None) -> AddProductResult
+    get_product(id) / list_products(status=None)
+    update_target_price / update_interval / rename / pause / resume / remove
+
+class ProductRepository(Protocol):          # core/products.py: InMemory now, SQLite in P04
+    add / get / get_by_url / get_by_store_id / list / update / delete
+```
+Order in `add_product`: validate input, then resolve URL and adapter, then duplicate check, then extract (API call or saved page), then save. Nothing is saved if any step fails.
+
 ## Error model
-`InvalidURLError`, `UnsupportedStoreError`, and `ScrapeError` with subclasses `FetchError` > `BlockedError` (403/429), `ProductNotFoundError`, `ParseError` > `PriceMissingError`, `LiveAccessDisabledError`, `ApiError`. The monitor catches these, records a failed check, and never alerts on them.
+`InvalidURLError`, `UnsupportedStoreError`, `ValidationError`, `DuplicateProductError`, `TrackedProductNotFoundError`, and `ScrapeError` with subclasses `FetchError` > `BlockedError` (403/429), `ProductNotFoundError`, `ParseError` > `PriceMissingError`, `LiveAccessDisabledError`, `ApiError`. The monitor catches these, records a failed check, and never alerts on them.
 
 ## Database
 See PRD section 8. Foreign keys are ON (`PRAGMA foreign_keys=ON`), `url` is UNIQUE, and there is an index on `price_history(product_id, checked_at)`.
