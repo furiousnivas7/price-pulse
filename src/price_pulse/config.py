@@ -8,6 +8,7 @@ development, export it first:  set -a; source .env; set +a
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -45,13 +46,17 @@ DEFAULT_ALLOWED_HOSTS: tuple[str, ...] = (
     "m.aliexpress.com",
 )
 DEFAULT_ALIEXPRESS_API_URL = "https://api-sg.aliexpress.com/sync"
+_NTFY_TOPIC = re.compile(r"^[-_A-Za-z0-9]{1,64}$")
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 @dataclass(frozen=True)
 class Settings:
     ntfy_server: str = "http://localhost:8080"
-    ntfy_topic: str = ""
+    ntfy_topic: str = field(default="", repr=False)  # acts like a password: never shown in repr/logs
     ntfy_token: str = field(default="", repr=False)  # secret: never shown in repr/logs
+    notify_cooldown_hours: int = 24
+    notify_max_attempts: int = 3
     database_path: Path = Path("data/price_pulse.db")
     log_level: str = "INFO"
     user_agent: str = "PricePulse/0.1 (personal project)"
@@ -67,6 +72,10 @@ class Settings:
     @property
     def aliexpress_configured(self) -> bool:
         return bool(self.aliexpress_app_key and self.aliexpress_app_secret)
+
+    @property
+    def notifications_configured(self) -> bool:
+        return bool(self.ntfy_server and self.ntfy_topic)
 
 
 def load_settings(env: dict[str, str] | None = None) -> Settings:
@@ -88,10 +97,23 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
 
     hosts = _get_hosts(env, "ALLOWED_HOSTS") or defaults.allowed_hosts
 
+    ntfy_server = env.get("NTFY_SERVER", defaults.ntfy_server).strip().rstrip("/")
+    ntfy_topic = env.get("NTFY_TOPIC", "").strip()
+    ntfy_token = env.get("NTFY_TOKEN", "").strip()
+    server = urlsplit(ntfy_server)
+    if server.scheme not in {"http", "https"} or not server.hostname:
+        raise ConfigError("NTFY_SERVER must be an http(s) URL, e.g. https://ntfy.example.com")
+    if server.scheme == "http" and server.hostname not in _LOCAL_HOSTS and ntfy_token:
+        raise ConfigError("NTFY_SERVER must use https when NTFY_TOKEN is set (the token would travel in clear text)")
+    if ntfy_topic and not _NTFY_TOPIC.match(ntfy_topic):
+        raise ConfigError("NTFY_TOPIC may only contain letters, digits, '-' and '_' (max 64)")
+
     return Settings(
-        ntfy_server=env.get("NTFY_SERVER", defaults.ntfy_server).strip().rstrip("/"),
-        ntfy_topic=env.get("NTFY_TOPIC", "").strip(),
-        ntfy_token=env.get("NTFY_TOKEN", "").strip(),
+        ntfy_server=ntfy_server,
+        ntfy_topic=ntfy_topic,
+        ntfy_token=ntfy_token,
+        notify_cooldown_hours=_get_int(env, "NOTIFY_COOLDOWN_HOURS", defaults.notify_cooldown_hours, minimum=0),
+        notify_max_attempts=_get_int(env, "NOTIFY_MAX_ATTEMPTS", defaults.notify_max_attempts),
         database_path=Path(env.get("DATABASE_PATH", "").strip() or defaults.database_path),
         log_level=log_level,
         user_agent=env.get("USER_AGENT", "").strip() or defaults.user_agent,

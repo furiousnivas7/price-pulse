@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from price_pulse.core.exceptions import DuplicateProductError, TrackedProductNotFoundError
 from price_pulse.core.history import (
@@ -212,6 +213,7 @@ class SqliteNotificationRepository:
             id=row["id"],
             product_id=row["product_id"],
             price_record_id=row["price_history_id"],
+            price=from_minor_units(row["price_minor"]) if row["price_minor"] is not None else None,
             message=row["message"],
             status=NotificationStatus(row["status"]),
             attempts=row["attempts"],
@@ -221,13 +223,20 @@ class SqliteNotificationRepository:
         )
 
     def add(
-        self, product_id: int, message: str, created_at: datetime, price_record_id: int | None = None
+        self,
+        product_id: int,
+        message: str,
+        created_at: datetime,
+        price_record_id: int | None = None,
+        price: Decimal | None = None,
     ) -> NotificationRecord:
+        price_minor = to_minor_units(price) if price is not None else None
         with self._db.transaction() as conn:
             cur = conn.execute(
-                """INSERT INTO notifications (product_id, price_history_id, message, status, attempts, created_at)
-                   VALUES (?, ?, ?, 'pending', 0, ?)""",
-                (product_id, price_record_id, message, _ts(created_at)),
+                """INSERT INTO notifications
+                       (product_id, price_history_id, price_minor, message, status, attempts, created_at)
+                   VALUES (?, ?, ?, ?, 'pending', 0, ?)""",
+                (product_id, price_record_id, price_minor, message, _ts(created_at)),
             )
         return self.get(cur.lastrowid)  # type: ignore[arg-type,return-value]
 
@@ -264,3 +273,31 @@ class SqliteNotificationRepository:
             "SELECT * FROM notifications WHERE product_id = ? ORDER BY created_at, id", (product_id,)
         ).fetchall()
         return [self._row(r) for r in rows]  # type: ignore[misc]
+
+    def list_recent(self, limit: int = 20) -> list[NotificationRecord]:
+        rows = self._db.conn.execute(
+            "SELECT * FROM (SELECT * FROM notifications ORDER BY created_at DESC, id DESC LIMIT ?) "
+            "ORDER BY created_at, id",
+            (limit,),
+        ).fetchall()
+        return [self._row(r) for r in rows]  # type: ignore[misc]
+
+    def list_undelivered(self) -> list[NotificationRecord]:
+        rows = self._db.conn.execute(
+            "SELECT * FROM notifications WHERE status IN ('pending', 'failed') ORDER BY created_at, id"
+        ).fetchall()
+        return [self._row(r) for r in rows]  # type: ignore[misc]
+
+    def last_sent(self, product_id: int) -> NotificationRecord | None:
+        row = self._db.conn.execute(
+            "SELECT * FROM notifications WHERE product_id = ? AND status = 'sent' "
+            "ORDER BY sent_at DESC, id DESC LIMIT 1",
+            (product_id,),
+        ).fetchone()
+        return self._row(row)
+
+    def exists_for_price_record(self, price_record_id: int) -> bool:
+        row = self._db.conn.execute(
+            "SELECT 1 FROM notifications WHERE price_history_id = ? LIMIT 1", (price_record_id,)
+        ).fetchone()
+        return row is not None

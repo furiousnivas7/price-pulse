@@ -56,3 +56,34 @@ def test_secrets_hidden_from_repr():
 def test_invalid_values_raise(env):
     with pytest.raises(ConfigError):
         load_settings(env)
+
+
+def test_notification_settings():
+    s = load_settings({"NTFY_SERVER": "https://ntfy.example.com", "NTFY_TOPIC": "pp_alerts-1",
+                       "NOTIFY_COOLDOWN_HOURS": "0", "NOTIFY_MAX_ATTEMPTS": "5"})
+    assert s.notifications_configured
+    assert (s.notify_cooldown_hours, s.notify_max_attempts) == (0, 5)
+    assert "pp_alerts-1" not in repr(s)
+    assert not load_settings({}).notifications_configured
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"NTFY_TOPIC": "has space"},
+        {"NTFY_TOPIC": "a/b"},
+        {"NTFY_TOPIC": "x" * 65},
+        {"NTFY_SERVER": "ftp://ntfy.example.com"},
+        {"NTFY_SERVER": "not a url"},
+        {"NTFY_SERVER": "http://ntfy.example.com", "NTFY_TOKEN": "tk_x"},
+        {"NOTIFY_MAX_ATTEMPTS": "0"},
+        {"NOTIFY_COOLDOWN_HOURS": "-1"},
+    ],
+)
+def test_invalid_notification_settings(env):
+    with pytest.raises(ConfigError):
+        load_settings(env)
+
+
+def test_http_token_allowed_for_localhost():
+    assert load_settings({"NTFY_SERVER": "http://localhost:8080", "NTFY_TOKEN": "tk_x"}).ntfy_token == "tk_x"

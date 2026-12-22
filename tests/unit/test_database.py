@@ -33,12 +33,36 @@ def tables(db):
 
 def test_migrate_creates_schema_and_sets_version(db):
     assert {"products", "price_history", "notifications"} <= tables(db)
-    assert schema_version(db) == len(MIGRATIONS) == 1
+    assert schema_version(db) == len(MIGRATIONS) == 2
 
 
 def test_migrate_is_idempotent(db):
-    assert migrate(db) == 1
-    assert migrate(db) == 1
+    assert migrate(db) == len(MIGRATIONS)
+    assert migrate(db) == len(MIGRATIONS)
+
+
+def test_upgrade_from_v1_keeps_existing_data(monkeypatch):
+    import price_pulse.database.migrations as m
+
+    database = connect(":memory:")
+    monkeypatch.setattr(m, "MIGRATIONS", m.MIGRATIONS[:1])
+    assert m.migrate(database) == 1
+    pid = insert_product(database.conn)
+    database.conn.execute(
+        "INSERT INTO notifications (product_id, message, status, created_at) VALUES (?, 'old', 'pending', ?)",
+        (pid, NOW),
+    )
+    monkeypatch.undo()
+
+    assert migrate(database) == 2
+    row = database.conn.execute("SELECT message, price_minor FROM notifications").fetchone()
+    assert tuple(row) == ("old", None)
+    with pytest.raises(sqlite3.IntegrityError):
+        database.conn.execute(
+            "INSERT INTO notifications (product_id, message, status, created_at, price_minor) "
+            "VALUES (?, 'x', 'pending', ?, 0)",
+            (pid, NOW),
+        )
 
 
 def test_foreign_keys_are_enforced(db):

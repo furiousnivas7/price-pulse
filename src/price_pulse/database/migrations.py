@@ -55,7 +55,14 @@ CREATE TABLE notifications (
 CREATE INDEX ix_notifications_product_time ON notifications (product_id, created_at);
 """
 
-MIGRATIONS: tuple[str, ...] = (V1_INITIAL,)
+# v2 (Phase 06): remember the price each alert was about, so "dropped further
+# since the last alert" can be decided without joining price_history.
+V2_NOTIFICATION_PRICE = """
+ALTER TABLE notifications ADD COLUMN price_minor INTEGER CHECK (price_minor IS NULL OR price_minor > 0);
+CREATE INDEX ix_notifications_status ON notifications (status);
+"""
+
+MIGRATIONS: tuple[str, ...] = (V1_INITIAL, V2_NOTIFICATION_PRICE)
 
 
 class SchemaVersionError(RuntimeError):
