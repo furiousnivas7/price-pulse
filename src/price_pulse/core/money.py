@@ -7,6 +7,29 @@ from decimal import Decimal, InvalidOperation
 
 from price_pulse.core.exceptions import ParseError
 
+_SYMBOLS = {"LKR": "Rs. ", "USD": "US $"}
+_CENT = Decimal("0.01")
+
+
+def format_money(amount: Decimal | None, currency: str | None) -> str:
+    """Human-readable amount, e.g. 'Rs. 250,000.00' or 'US $12.99'. None -> 'n/a'."""
+    if amount is None:
+        return "n/a"
+    symbol = _SYMBOLS.get(currency or "", f"{currency} " if currency else "")
+    return f"{symbol}{amount.quantize(_CENT):,}"
+
+
+def to_minor_units(amount: Decimal) -> int:
+    """Decimal amount -> whole cents. Refuses fractions of a cent instead of rounding."""
+    cents = amount * 100
+    if cents != cents.to_integral_value():
+        raise ValueError(f"{amount} has more than 2 decimal places")
+    return int(cents)
+
+
+def from_minor_units(cents: int) -> Decimal:
+    return (Decimal(cents) / 100).quantize(_CENT)
+
 _CURRENCY_MARKERS: tuple[tuple[str, str], ...] = (
     # Order matters: check the specific markers before the bare "$".
     (r"\bLKR", "LKR"),

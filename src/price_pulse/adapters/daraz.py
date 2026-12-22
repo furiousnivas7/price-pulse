@@ -110,6 +110,17 @@ class DarazAdapter(BaseScraper):
         if isinstance(offers, list):
             offers = offers[0] if offers else {}
 
+        page_item_id = (
+            ((fields or {}).get("primaryKey") or {}).get("itemId")
+            or tracking.get("pdt_sku")
+            or (ld or {}).get("mpn")
+        )
+        url_item_id = product_id.split("-", 1)[0]
+        if page_item_id is not None and str(page_item_id) != url_item_id:
+            raise ParseError(
+                f"saved page is for Daraz item {page_item_id}, but the URL is for item {url_item_id}"
+            )
+
         title = (ld or {}).get("name") or tracking.get("pdt_name")
         if not isinstance(title, str) or not title.strip():
             raise ParseError("Daraz page has no product title")

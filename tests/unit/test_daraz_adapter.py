@@ -89,3 +89,9 @@ def test_missing_title_raises(adapter):
 def test_non_product_urls_rejected(adapter, url):
     with pytest.raises(InvalidURLError):
         adapter.product_id_from_url(url)
+
+
+def test_saved_page_for_a_different_item_is_rejected(adapter):
+    other_url = "https://www.daraz.lk/products/some-other-thing-i999-s1.html"
+    with pytest.raises(ParseError, match="item 412496560"):
+        adapter.extract_from_html(read_fixture("daraz_in_stock.html"), other_url)

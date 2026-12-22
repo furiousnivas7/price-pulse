@@ -59,3 +59,33 @@ def test_parse_price_rejects_bad_input_instead_of_returning_zero(text):
 )
 def test_detect_currency(text, code):
     assert detect_currency(text) == code
+
+
+@pytest.mark.parametrize(
+    "amount, currency, text",
+    [
+        (Decimal("250000"), "LKR", "Rs. 250,000.00"),
+        (Decimal("12.99"), "USD", "US $12.99"),
+        (Decimal("5"), "EUR", "EUR 5.00"),
+        (None, "LKR", "n/a"),
+    ],
+)
+def test_format_money(amount, currency, text):
+    from price_pulse.core.money import format_money
+
+    assert format_money(amount, currency) == text
+
+
+@pytest.mark.parametrize("amount, cents", [(Decimal("250000"), 25000000), (Decimal("12.99"), 1299), (Decimal("0.01"), 1)])
+def test_minor_units_round_trip(amount, cents):
+    from price_pulse.core.money import from_minor_units, to_minor_units
+
+    assert to_minor_units(amount) == cents
+    assert from_minor_units(cents) == amount
+
+
+def test_minor_units_refuse_fractions_of_a_cent():
+    from price_pulse.core.money import to_minor_units
+
+    with pytest.raises(ValueError):
+        to_minor_units(Decimal("1.005"))
