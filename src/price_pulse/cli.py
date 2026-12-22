@@ -23,6 +23,7 @@ from price_pulse.config import ConfigError, Settings, load_settings
 from price_pulse.core.exceptions import PricePulseError
 from price_pulse.core.history import PriceRecord
 from price_pulse.core.money import format_money
+from price_pulse.core.price_engine import ObservationStatus, PriceAnalysis, PriceDirection
 from price_pulse.core.products import ProductStatus, TrackedProduct
 from price_pulse.database import SchemaVersionError
 
@@ -50,6 +51,45 @@ def _product_line(p: TrackedProduct) -> str:
         f"     {p.store} · target {format_money(p.target_price, p.currency)} · every {p.check_interval_hours}h"
         f" · {p.status.value}"
     )
+
+
+def _analysis_lines(a: PriceAnalysis) -> list[str]:
+    money = lambda v: format_money(v, a.currency)  # noqa: E731
+    if a.status is ObservationStatus.NO_DATA:
+        return ["  No price recorded yet."]
+
+    lines = [f"  Current price:  {money(a.current_price)}"]
+    if a.status is ObservationStatus.OUT_OF_STOCK:
+        lines[0] += "  (out of stock)"
+    elif a.status is ObservationStatus.NO_PRICE:
+        lines[0] += "  (no price shown)"
+
+    if a.direction is PriceDirection.DROPPED:
+        lines.append(f"  Previous price: {money(a.previous_price)}  (down {money(-a.change)}, {a.change_percent}%)")  # type: ignore[operator]
+    elif a.direction is PriceDirection.ROSE:
+        lines.append(f"  Previous price: {money(a.previous_price)}  (up {money(a.change)}, +{a.change_percent}%)")
+    elif a.direction is PriceDirection.UNCHANGED:
+        lines.append(f"  Previous price: {money(a.previous_price)}  (no change)")
+    elif a.direction is PriceDirection.FIRST:
+        lines.append("  Previous price: none yet (first observation)")
+    elif a.previous_price is not None:
+        lines.append(f"  Last known:     {money(a.previous_price)}")
+
+    if a.observations:
+        low = money(a.lowest_price) + ("  (new low!)" if a.is_new_low else "")
+        lines.append(f"  Lowest seen:    {low}")
+        lines.append(f"  Highest seen:   {money(a.highest_price)}  over {a.observations} observations")
+
+    lines.append(f"  Target price:   {money(a.target_price)}")
+    if a.target_reached:
+        lines.append("  Target reached: YES")
+    elif a.status is ObservationStatus.OUT_OF_STOCK:
+        lines.append("  Target reached: no (item is out of stock)")
+    elif a.gap_to_target is not None:
+        lines.append(f"  Target reached: no ({money(a.gap_to_target)} above target)")
+    else:
+        lines.append("  Target reached: no (no current price)")
+    return lines
 
 
 def _record_line(r: PriceRecord) -> str:
@@ -122,6 +162,8 @@ def _cmd_show(app: App, args: argparse.Namespace, out: TextIO) -> int:
     p = app.products.get_product(args.id)
     print(_product_line(p), file=out)
     print(f"     {p.url}", file=out)
+    for line in _analysis_lines(app.products.analyze(p.id)):
+        print(line, file=out)
     history = app.products.price_history(p.id, limit=max(1, args.history))
     print("Price history:" if history else "No price history yet.", file=out)
     for r in history:
@@ -171,7 +213,11 @@ def _cmd_check(app: App, args: argparse.Namespace, out: TextIO) -> int:
     record = app.products.record_check(args.id, saved_html=_read_html(args.html))
     p = app.products.get_product(args.id)
     print(f"Recorded price for product {p.id}: {format_money(record.price, record.currency)}", file=out)
-    print(f"  Target: {format_money(p.target_price, p.currency)}", file=out)
+    analysis = app.products.analyze(p.id)
+    for line in _analysis_lines(analysis):
+        print(line, file=out)
+    if analysis.newly_reached_target:
+        print("  >>> Your target price has just been reached!", file=out)
     return 0
 
 

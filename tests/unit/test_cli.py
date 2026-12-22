@@ -85,7 +85,7 @@ def test_check_records_a_price(cli):
     add_daraz(cli)
     code, out, _ = cli("check", "1", "--html", PAGE)
     assert code == 0 and "Recorded price for product 1: Rs. 700.00" in out
-    assert cli("show", "1")[1].count("Rs. 700.00") == 2
+    assert cli("show", "1")[1].count("(saved_page)") == 2
 
 
 def test_remove_asks_for_confirmation(cli):
@@ -144,3 +144,38 @@ def test_cli_and_app_share_the_same_database(tmp_path, cli):
         assert len(app.products.list_products()) == 1
     finally:
         app.close()
+
+
+def test_check_shows_price_drop_analysis(cli, tmp_path):
+    add_daraz(cli)  # Rs. 700, target 650
+    cheaper = tmp_path / "cheaper.html"
+    cheaper.write_text((FIXTURES / "daraz_in_stock.html").read_text().replace("Rs. 700", "Rs. 600"))
+
+    code, out, _ = cli("check", "1", "--html", str(cheaper))
+    assert code == 0
+    assert "Current price:  Rs. 600.00" in out
+    assert "Previous price: Rs. 700.00  (down Rs. 100.00, -14.29%)" in out
+    assert "Lowest seen:    Rs. 600.00  (new low!)" in out
+    assert "Target reached: YES" in out
+    assert ">>> Your target price has just been reached!" in out
+
+    code, out, _ = cli("check", "1", "--html", str(cheaper))  # still below target
+    assert "Previous price: Rs. 600.00  (no change)" in out
+    assert "Target reached: YES" in out
+    assert "just been reached" not in out
+
+
+def test_show_reports_gap_to_target(cli):
+    add_daraz(cli)
+    out = cli("show", "1")[1]
+    assert "Previous price: none yet (first observation)" in out
+    assert "Target reached: no (Rs. 50.00 above target)" in out
+
+
+def test_out_of_stock_check_output(cli):
+    add_daraz(cli)
+    code, out, _ = cli("check", "1", "--html", str(FIXTURES / "daraz_out_of_stock_no_price.html"))
+    assert code == 0
+    assert "Current price:  n/a  (out of stock)" in out
+    assert "Last known:     Rs. 700.00" in out
+    assert "Target reached: no (item is out of stock)" in out
