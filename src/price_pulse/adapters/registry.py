@@ -19,8 +19,8 @@ _REGISTRY: dict[str, type[BaseScraper]] = {}
 def register_adapter(cls: type[BaseScraper]) -> type[BaseScraper]:
     """Class decorator: add an adapter class to the registry."""
     store = getattr(cls, "store", None)
-    if not store or not getattr(cls, "hosts", None):
-        raise TypeError(f"{cls.__name__} must define `store` and `hosts`")
+    if not store or not getattr(cls, "hosts", None) or not getattr(cls, "currency", None):
+        raise TypeError(f"{cls.__name__} must define `store`, `hosts` and `currency`")
     existing = _REGISTRY.get(store)
     if existing is not None and existing is not cls:
         raise ValueError(f"an adapter for store {store!r} is already registered")

@@ -80,6 +80,8 @@ def _find_module_fields(soup: BeautifulSoup) -> dict[str, Any] | None:
 class DarazAdapter(BaseScraper):
     store = "daraz"
     hosts = ("www.daraz.lk", "daraz.lk")
+    currency = "LKR"
+    supports_saved_pages = True
 
     def product_id_from_url(self, url: str) -> str:
         match = _PRODUCT_PATH.match(urlsplit(url).path)

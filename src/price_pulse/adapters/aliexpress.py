@@ -112,6 +112,7 @@ def parse_product_detail_response(data: Any) -> dict[str, Any]:
 class AliExpressAdapter(BaseScraper):
     store = "aliexpress"
     hosts = ("www.aliexpress.com", "aliexpress.com", "m.aliexpress.com")
+    currency = TARGET_CURRENCY
 
     def __init__(self, client: AliExpressApiClient | None) -> None:
         self._client = client

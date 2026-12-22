@@ -6,18 +6,26 @@ from abc import ABC, abstractmethod
 from typing import ClassVar
 from urllib.parse import urlsplit
 
+from price_pulse.core.exceptions import ScrapeError
 from price_pulse.core.models import ProductData
 
 
 class BaseScraper(ABC):
     """One adapter per store. All store-specific logic lives in the subclass.
 
-    Subclasses set `store` (a short id such as "daraz") and `hosts` (the
-    hostnames they handle), and implement extract_product().
+    Subclasses set `store` (a short id such as "daraz"), `hosts` (the
+    hostnames they handle) and `currency` (the one currency the store's
+    prices come in), and implement extract_product().
     """
 
     store: ClassVar[str]
     hosts: ClassVar[tuple[str, ...]]
+    currency: ClassVar[str]
+    supports_saved_pages: ClassVar[bool] = False
+
+    def extract_from_html(self, html: str, url: str) -> ProductData:
+        """Parse a page the user saved in their browser. Only some stores support this."""
+        raise ScrapeError(f"{self.store} does not support saved pages")
 
     @classmethod
     def handles(cls, url: str) -> bool:
