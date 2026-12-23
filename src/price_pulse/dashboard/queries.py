@@ -11,6 +11,7 @@ from dataclasses import dataclass, fields
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+from price_pulse.analytics import Comparison, ProductStats, compare, group_key, make_offer, product_stats
 from price_pulse.app import App
 from price_pulse.config import Settings
 from price_pulse.core.history import NotificationStatus
@@ -194,18 +195,53 @@ def price_history(app: App, product_id: int) -> PriceHistory:
         PricePoint(checked_at=r.checked_at, price=r.price, available=r.available, source=r.source.value)
         for r in records
     ]
-    prices = [pt.price for pt in points if pt.price is not None]
-    average = (sum(prices, Decimal(0)) / len(prices)).quantize(Decimal("0.01")) if prices else None
+    stats = product_stats(records, p.currency, p.target_price)
     return PriceHistory(
         product_id=product_id,
         name=p.name,
         currency=p.currency,
         target_price=p.target_price,
         points=points,
-        lowest=min(prices) if prices else None,
-        highest=max(prices) if prices else None,
-        average=average,
+        lowest=stats.lowest.price if stats.lowest else None,
+        highest=stats.highest.price if stats.highest else None,
+        average=stats.mean,
     )
+
+
+# ------------------------------------------------------------------ analytics
+
+
+def product_analytics(app: App, product_id: int) -> ProductStats:
+    p = app.products.get_product(product_id)
+    return product_stats(app.products.price_history(product_id), p.currency, p.target_price)
+
+
+def comparisons(app: App, now: datetime | None = None) -> list[Comparison]:
+    """One comparison per compare group with at least two products."""
+    now = now or datetime.now(UTC)
+    groups: dict[str, list[TrackedProduct]] = {}
+    for p in app.products.list_products():
+        if p.compare_group:
+            groups.setdefault(group_key(p.compare_group), []).append(p)
+    result = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        offers = []
+        for p in members:
+            latest = app.products.price_history(p.id, limit=1)  # type: ignore[arg-type]
+            offers.append(make_offer(p, latest[-1] if latest else None, now))
+        result.append(compare(members[0].compare_group, offers))  # type: ignore[arg-type]
+    return sorted(result, key=lambda c: group_key(c.group))
+
+
+def compare_groups(app: App) -> list[str]:
+    """Existing group names (as first written), for picking one in the UI."""
+    seen: dict[str, str] = {}
+    for p in app.products.list_products():
+        if p.compare_group:
+            seen.setdefault(group_key(p.compare_group), p.compare_group)
+    return sorted(seen.values(), key=group_key)
 
 
 # ------------------------------------------------------------------ alerts

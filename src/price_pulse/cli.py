@@ -14,6 +14,9 @@
     price-pulse due                  what is due for a check (and what needs a saved page)
     price-pulse run [--once]         check due products on a schedule (Ctrl+C to stop)
     price-pulse dashboard            open the web dashboard on http://localhost:8501
+    price-pulse stats ID             statistics and trend for one product
+    price-pulse group ID NAME        mark products as the same item (--clear to remove)
+    price-pulse compare              compare the same item across stores
 """
 
 from __future__ import annotations
@@ -142,6 +145,16 @@ def build_parser() -> argparse.ArgumentParser:
     show = sub.add_parser("show", help="show one product and its recent prices")
     show.add_argument("id", type=int)
     show.add_argument("--history", type=int, default=10, help="how many recent prices to show")
+
+    stats = sub.add_parser("stats", help="statistics and trend for one product")
+    stats.add_argument("id", type=int)
+
+    grp = sub.add_parser("group", help="put a product in a compare group (the same item at other stores)")
+    grp.add_argument("id", type=int)
+    grp.add_argument("name", nargs="?", help="group name, e.g. 'Lenovo LOQ 15 16GB'")
+    grp.add_argument("--clear", action="store_true", help="take the product out of its group")
+
+    sub.add_parser("compare", help="compare the same item across stores")
 
     upd = sub.add_parser("update", help="change target, interval or name")
     upd.add_argument("id", type=int)
@@ -374,6 +387,59 @@ def _cmd_dashboard(app: App, args: argparse.Namespace, out: TextIO) -> int:
         return 0
 
 
+def _cmd_stats(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    from price_pulse.analytics import figure_text
+    from price_pulse.dashboard.queries import product_analytics
+
+    p = app.products.get_product(args.id)
+    s = product_analytics(app, p.id)  # type: ignore[arg-type]
+    print(_product_line(p), file=out)
+    if not s.observations:
+        print("  No prices recorded yet.", file=out)
+        return 0
+    span = f"{_when(s.first_at)} to {_when(s.last_at)}" if s.first_at else ""
+    print(f"  {s.observations} priced observation(s), {s.unpriced} without a price, {span}", file=out)
+    for f in s.figures():
+        when = f" on {_when(f.at)}" if f.at and f.kind.value == "observed" else ""
+        note = f"  ({f.note})" if f.note else ""
+        print(f"  [{f.kind.value:<10}] {f.label + ':':<30} {figure_text(f)}{when}{note}", file=out)
+    print("  observed = a price that was seen; calculated = exact maths on those; estimate = a fitted trend, not a fact.",
+          file=out)
+    return 0
+
+
+def _cmd_group(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    if args.clear == bool(args.name):
+        raise PricePulseError("give a group name, or --clear")
+    p = app.products.set_compare_group(args.id, None if args.clear else args.name)
+    if p.compare_group:
+        print(f"Product {p.id} is in compare group '{p.compare_group}'.", file=out)
+    else:
+        print(f"Product {p.id} is in no compare group.", file=out)
+    return 0
+
+
+def _cmd_compare(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    from price_pulse.dashboard.queries import comparisons
+
+    results = comparisons(app)
+    if not results:
+        print("Nothing to compare. Put two or more products in the same group: price-pulse group ID 'NAME'", file=out)
+        return 0
+    for c in results:
+        print(f"{c.group}", file=out)
+        for o in c.offers:
+            price = format_money(o.price, o.currency) if o.price is not None else "n/a"
+            best = "  <- cheapest" if c.cheapest.get(o.currency) is o else ""
+            why = f"  ({o.reason})" if o.reason else ""
+            print(f"  [{o.product_id}] {o.store:<11} {price:>16}{best}{why}", file=out)
+        for currency, saving in c.savings.items():
+            print(f"  Saving vs the dearest {currency} offer: {format_money(saving, currency)}", file=out)
+        for note in c.notes:
+            print(f"  Note: {note}", file=out)
+    return 0
+
+
 def _cmd_retry_alerts(app: App, args: argparse.Namespace, out: TextIO) -> int:
     if not app.notifier.configured:
         raise PricePulseError("notifications are not configured (set NTFY_TOPIC)")
@@ -420,6 +486,9 @@ def run(
         "add": _cmd_add,
         "list": _cmd_list,
         "show": _cmd_show,
+        "stats": _cmd_stats,
+        "group": _cmd_group,
+        "compare": _cmd_compare,
         "update": _cmd_update,
         "pause": _cmd_pause,
         "resume": _cmd_resume,
