@@ -17,6 +17,7 @@ Only these may be installed. To add one, ask the user, record the reason here an
 | Package | Why |
 |---------|-----|
 | pytest | Testing |
+| selenium | Browser walkthrough `scripts/selenium_walkthrough.py` (user-approved 2026-12-23, D-055). Installed 4.55.0, pinned `>=4.20,<5`. Dev only: the app never imports it. Selenium Manager fetches the matching chromedriver. |
 | (websockets) | Used only by `scripts/visual_check.py` to drive headless Chrome. Comes with Streamlit; not a direct dependency. Needs Chrome, Chromium or Brave installed. |
 | pytest-cov | Coverage (proposed) |
 | responses or requests-mock | Mock HTTP in tests (proposed, pick one) |

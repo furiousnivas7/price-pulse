@@ -187,5 +187,12 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 - First run found 3 layout bugs the tests couldn't: chart y-axis from 0 (now `vega_lite_chart` with `zero: false` and a dashed target rule), products table too wide (errors moved to a notice), settings table clipped (now `st.table`).
 - The dashboard accepts `?page=<name>` links so each page can be opened directly.
 
+## D-055 · 2026-12-23 · Selenium walkthrough you can watch (user request)
+- Why: the user wants to see the app being used, not only screenshots. `scripts/selenium_walkthrough.py` opens a visible Chrome window and drives the dashboard step by step (caption bar on top, each field highlighted before use): add with a bad target, add properly, invalid and valid edits, record a lower price from a saved page, chart, alerts, the real alert in the local ntfy web app, pause/resume, settings, remove with confirmation. Every step is a check (18 in total), including database checks. `--headless` runs the same checks with no window.
+- Safe by design: throwaway database, random ntfy topic, saved test pages (no store contacted). If the local ntfy isn't running, the delivery step is skipped.
+
+## D-056 · 2026-12-23 · Dashboard redraws after every successful action
+- Why: found by the Selenium walkthrough. Streamlit draws the page top to bottom, so after "Pause tracking" the page still offered "Pause" (and an edited target or a removed product stayed in the table) until the next click. Now a successful action stores its message, calls `st.rerun()`, and the message shows at the top of the fresh page. Covered by new AppTest tests.
+
 ## Pending
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

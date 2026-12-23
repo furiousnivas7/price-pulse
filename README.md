@@ -44,6 +44,8 @@ price-pulse retry-alerts                                     # re-send failed al
 pip install -e ".[dashboard]"   # once (already included in .[dev])
 price-pulse dashboard           # opens http://localhost:8501
 ```
+Watch it being used: `python scripts/selenium_walkthrough.py` opens Chrome and clicks through every page (add, edit, record a price, alert, pause, remove) with a caption for each step, then prints a pass/fail summary. With the local ntfy running, you also see the alert arrive. Add `--slow 2` to slow it down, or `--headless` to run it without a window.
+
 Check the pages without opening a browser: `python scripts/visual_check.py` (demo data, headless Chrome screenshots of every page, plus pytest) writes `build/visual-check/report.html`.
 
 Pages: Overview, Add product (upload the saved page for Daraz), My products (edit, pause, check now, remove), Price history (chart), Alerts, Settings. It only listens on localhost: there is no login yet.
