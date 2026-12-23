@@ -11,6 +11,7 @@ MIN_INTERVAL_HOURS = 1
 MAX_INTERVAL_HOURS = 168  # one week
 DEFAULT_INTERVAL_HOURS = 6
 MAX_NAME_LENGTH = 200
+MAX_GROUP_LENGTH = 80
 
 
 def validate_target_price(value: Decimal | int | str) -> Decimal:
@@ -50,6 +51,20 @@ def validate_interval_hours(value: int | str) -> int:
             f"check interval must be between {MIN_INTERVAL_HOURS} and {MAX_INTERVAL_HOURS} hours"
         )
     return hours
+
+
+def validate_compare_group(value: str | None) -> str | None:
+    """A compare group name (1 to 80 characters), or None / blank to leave every group."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValidationError("compare group must be text")
+    group = " ".join(value.split())
+    if not group:
+        return None
+    if len(group) > MAX_GROUP_LENGTH:
+        raise ValidationError(f"compare group must be at most {MAX_GROUP_LENGTH} characters")
+    return group
 
 
 def validate_name(value: str) -> str:

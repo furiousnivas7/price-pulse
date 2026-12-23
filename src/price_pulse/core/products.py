@@ -33,6 +33,7 @@ class TrackedProduct:
     status: ProductStatus
     created_at: datetime
     updated_at: datetime
+    compare_group: str | None = None  # products you say are the same item, for cross-store comparison
 
     @property
     def is_active(self) -> bool:

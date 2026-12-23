@@ -53,6 +53,7 @@ class SqliteProductRepository:
             status=ProductStatus(row["status"]),
             created_at=_dt(row["created_at"]),
             updated_at=_dt(row["updated_at"]),
+            compare_group=row["compare_group"],
         )
 
     def _find_conflict(self, product: TrackedProduct) -> TrackedProduct | None:
@@ -69,8 +70,8 @@ class SqliteProductRepository:
             with self._db.transaction() as conn:
                 cur = conn.execute(
                     """INSERT INTO products (store, store_product_id, url, name, target_price_minor, currency,
-                                             check_interval_hours, status, created_at, updated_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                             check_interval_hours, status, created_at, updated_at, compare_group)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         product.store,
                         product.store_product_id,
@@ -82,6 +83,7 @@ class SqliteProductRepository:
                         product.status.value,
                         _ts(product.created_at),
                         _ts(product.updated_at),
+                        product.compare_group,
                     ),
                 )
         except sqlite3.IntegrityError as exc:
@@ -118,7 +120,7 @@ class SqliteProductRepository:
                 cur = conn.execute(
                     """UPDATE products SET store = ?, store_product_id = ?, url = ?, name = ?,
                               target_price_minor = ?, currency = ?, check_interval_hours = ?, status = ?,
-                              updated_at = ?
+                              updated_at = ?, compare_group = ?
                        WHERE id = ?""",
                     (
                         product.store,
@@ -130,6 +132,7 @@ class SqliteProductRepository:
                         product.check_interval_hours,
                         product.status.value,
                         _ts(product.updated_at),
+                        product.compare_group,
                         product.id,
                     ),
                 )

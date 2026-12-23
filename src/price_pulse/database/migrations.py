@@ -89,7 +89,14 @@ CREATE INDEX ix_check_log_product_time ON check_log (product_id, checked_at);
 CREATE INDEX ix_check_log_time ON check_log (checked_at);
 """
 
-MIGRATIONS: tuple[str, ...] = (V1_INITIAL, V2_NOTIFICATION_PRICE, V3_CHECK_SCHEDULE)
+# v4 (Phase 09): products you mark as the same item, for cross-store comparison.
+V4_COMPARE_GROUP = """
+ALTER TABLE products ADD COLUMN compare_group TEXT
+    CHECK (compare_group IS NULL OR length(compare_group) BETWEEN 1 AND 80);
+CREATE INDEX idx_products_compare_group ON products (compare_group) WHERE compare_group IS NOT NULL;
+"""
+
+MIGRATIONS: tuple[str, ...] = (V1_INITIAL, V2_NOTIFICATION_PRICE, V3_CHECK_SCHEDULE, V4_COMPARE_GROUP)
 
 
 class SchemaVersionError(RuntimeError):

@@ -17,6 +17,7 @@ from price_pulse.core.price_engine import PriceAnalysis, analyze, meets_target
 from price_pulse.core.products import ProductRepository, ProductStatus, TrackedProduct
 from price_pulse.core.validation import (
     DEFAULT_INTERVAL_HOURS,
+    validate_compare_group,
     validate_interval_hours,
     validate_name,
     validate_target_price,
@@ -164,6 +165,10 @@ class ProductService:
 
     def rename(self, product_id: int, name: str) -> TrackedProduct:
         return self._change(product_id, name=validate_name(name))
+
+    def set_compare_group(self, product_id: int, group: str | None) -> TrackedProduct:
+        """Put the product in a compare group (same item at other stores); None or blank removes it."""
+        return self._change(product_id, compare_group=validate_compare_group(group))
 
     def pause(self, product_id: int) -> TrackedProduct:
         """Stop checking a product. Pausing a paused product changes nothing."""

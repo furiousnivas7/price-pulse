@@ -33,7 +33,7 @@ def tables(db):
 
 def test_migrate_creates_schema_and_sets_version(db):
     assert {"products", "price_history", "notifications", "check_schedule", "check_log"} <= tables(db)
-    assert schema_version(db) == len(MIGRATIONS) == 3
+    assert schema_version(db) == len(MIGRATIONS) == 4
 
 
 def test_migrate_is_idempotent(db):
@@ -63,6 +63,23 @@ def test_upgrade_from_v1_keeps_existing_data(monkeypatch):
             "VALUES (?, 'x', 'pending', ?, 0)",
             (pid, NOW),
         )
+
+
+def test_upgrade_from_v3_adds_empty_compare_group(monkeypatch):
+    import price_pulse.database.migrations as m
+
+    database = connect(":memory:")
+    monkeypatch.setattr(m, "MIGRATIONS", m.MIGRATIONS[:3])
+    assert m.migrate(database) == 3
+    pid = insert_product(database.conn)
+    monkeypatch.undo()
+
+    assert migrate(database) == len(MIGRATIONS)
+    assert database.conn.execute("SELECT compare_group FROM products WHERE id = ?", (pid,)).fetchone()[0] is None
+    with pytest.raises(sqlite3.IntegrityError):
+        database.conn.execute("UPDATE products SET compare_group = '' WHERE id = ?", (pid,))
+    with pytest.raises(sqlite3.IntegrityError):
+        database.conn.execute("UPDATE products SET compare_group = ? WHERE id = ?", ("x" * 81, pid))
 
 
 def test_foreign_keys_are_enforced(db):
