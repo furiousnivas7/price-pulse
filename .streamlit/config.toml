@@ -1,0 +1,7 @@
+# Used when running `streamlit run` from the repo root. `price-pulse dashboard` passes the same options.
+[server]
+address = "127.0.0.1"   # no login on the dashboard: keep it local
+maxUploadSize = 5       # MB, saved product pages
+
+[browser]
+gatherUsageStats = false
