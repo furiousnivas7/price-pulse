@@ -20,7 +20,8 @@ from price_pulse.core.products import ProductStatus
 from price_pulse.dashboard import queries
 from price_pulse.database import SchemaVersionError
 
-PAGES = ["Overview", "Add product", "My products", "Price history", "Alerts", "Settings"]
+PAGES = ["Overview", "Add product", "My products", "Price history", "Analytics", "Alerts", "Settings"]
+KIND_BADGE = {"observed": "Observed", "calculated": "Calculated", "estimate": "Estimate"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 SAVE_PAGE_HELP = "In your browser open the product page, then File > Save Page As > 'Web Page, HTML Only'."
 
@@ -177,12 +178,18 @@ def page_products(app: App, settings: Settings) -> None:
         target = st.text_input("Target price", value=str(product.target_price))
         interval = st.number_input("Check every (hours)", min_value=1, max_value=168, value=row.interval_hours, step=1)
         name = st.text_input("Name", value=row.name)
+        group = st.text_input(
+            "Compare group", value=product.compare_group or "",
+            help="Give the same group name to this item at other stores to compare them on 'Analytics'. "
+                 f"Existing groups: {', '.join(queries.compare_groups(app)) or 'none yet'}. Leave blank for none.",
+        )
         if st.form_submit_button("Save changes"):
             def save() -> None:
                 with app.db.transaction():
                     app.products.update_target_price(pid, target.strip())
                     app.products.update_interval(pid, int(interval))
                     app.products.rename(pid, name.strip())
+                    app.products.set_compare_group(pid, group)
 
             attempt(save, "Saved.")
 
@@ -242,13 +249,68 @@ def page_history(app: App, settings: Settings) -> None:
     st.caption("Every row is a real observation. Failed checks are never shown as prices.")
 
 
-def price_chart_spec(h: queries.PriceHistory) -> dict:
-    """Price line with the target as a dashed rule. The y axis fits the prices instead of starting at 0."""
+def page_analytics(app: App, settings: Settings) -> None:
+    from price_pulse.analytics import FigureKind, figure_text
+
+    st.header("Analytics")
+    st.caption(
+        "Observed: a price that was actually seen. Calculated: exact maths on those prices. "
+        "Estimate: a line fitted to the prices, not a fact or a prediction."
+    )
+    pid = product_picker(app, "Product", key="analytics_pick")
+    if pid is not None:
+        s = queries.product_analytics(app, pid)
+        if not s.observations:
+            st.info("No prices recorded yet.")
+        else:
+            st.write(f"{s.observations} priced observation(s) from {when(s.first_at)} to {when(s.last_at)}"
+                     + (f", plus {s.unpriced} without a price." if s.unpriced else "."))
+            figures = s.figures()
+            for kind in FigureKind:
+                group = [f for f in figures if f.kind is kind]
+                st.subheader(KIND_BADGE[kind.value])
+                cols = st.columns(4)
+                for i, f in enumerate(group):
+                    seen = f"Seen {when(f.at)}. " if f.at and kind is FigureKind.OBSERVED else ""
+                    cols[i % 4].metric(f.label, figure_text(f), help=(seen + f.note) or None)
+            h = queries.price_history(app, pid)
+            if len(h.priced_points) >= 2:
+                st.vega_lite_chart(spec=price_chart_spec(h, s.trend), width="stretch")
+                if s.trend:
+                    st.caption("The dotted orange line is the fitted trend (an estimate).")
+
+    st.subheader("Compare stores")
+    results = queries.comparisons(app)
+    if not results:
+        st.info("Nothing to compare yet. On 'My products', give the same 'Compare group' to the same item at "
+                "two or more stores.")
+    for c in results:
+        st.markdown(f"**{c.group}**")
+        st.table([
+            {
+                "Store": o.store,
+                "Product": o.name[:50],
+                "Price": format_money(o.price, o.currency) if o.price is not None else "n/a",
+                "Checked": when(o.observed_at),
+                "": "cheapest" if c.cheapest.get(o.currency) is o else o.reason,
+            }
+            for o in c.offers
+        ])
+        for currency, saving in c.savings.items():
+            st.write(f"Cheapest saves **{format_money(saving, currency)}** against the dearest {currency} offer.")
+        for note in c.notes:
+            st.caption(note)
+
+
+def price_chart_spec(h: queries.PriceHistory, trend=None) -> dict:  # type: ignore[no-untyped-def]
+    """Price line with the target as a dashed rule. The y axis fits the prices instead of starting at 0.
+
+    With a trend (analytics), its fitted line is drawn dotted and labelled as an estimate."""
     # Floats are for drawing the chart only; stored and compared prices stay Decimal (D-050).
     values = [{"time": pt.checked_at.isoformat(), "price": float(pt.price)} for pt in h.priced_points]  # type: ignore[arg-type]
     target = float(h.target_price)
     y = {"field": "price", "type": "quantitative", "title": f"Price ({h.currency})", "scale": {"zero": False}}
-    return {
+    spec = {
         "height": 320,
         "layer": [
             {
@@ -268,6 +330,16 @@ def price_chart_spec(h: queries.PriceHistory) -> dict:
             },
         ],
     }
+    if trend is not None:
+        spec["layer"].append({
+            "data": {"values": [
+                {"time": trend.start_at.isoformat(), "price": float(trend.fitted_start)},
+                {"time": trend.end_at.isoformat(), "price": float(trend.fitted_end)},
+            ]},
+            "mark": {"type": "line", "strokeDash": [2, 3], "color": "#e8890c", "strokeWidth": 2},
+            "encoding": {"x": {"field": "time", "type": "temporal"}, "y": {"field": "price", "type": "quantitative"}},
+        })
+    return spec
 
 
 def page_alerts(app: App, settings: Settings) -> None:
@@ -318,6 +390,7 @@ RENDERERS = {
     "Add product": page_add,
     "My products": page_products,
     "Price history": page_history,
+    "Analytics": page_analytics,
     "Alerts": page_alerts,
     "Settings": page_settings,
 }

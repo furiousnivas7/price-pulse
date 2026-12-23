@@ -360,3 +360,38 @@ def test_ui_removed_product_disappears(ui, db_path):
     next(b for b in at.button if b.label == "Remove product").click().run()
     assert "Removed." in texts(at)
     assert "No products to show." in texts(at) and len(at.dataframe) == 0
+
+
+def test_ui_analytics_labels_every_figure(ui, db_path):
+    p = seed(db_path)
+    a = build_app(load_settings({}), database_path=db_path)
+    try:
+        observe(a, p, "620", when=datetime.now(UTC) + timedelta(days=2))  # 3 prices over 2 days -> a trend
+    finally:
+        a.close()
+    at = ui("Analytics")
+    headings = [h.value for h in at.subheader]
+    assert headings[:3] == ["Observed", "Calculated", "Estimate"]
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["Lowest seen"] == "Rs. 600.00" and metrics["Highest seen"] == "Rs. 700.00"
+    assert metrics["Trend"] == "falling"
+    assert "Nothing to compare yet" in texts(at)
+
+
+def test_ui_compare_group_saved_and_compared(ui, db_path):
+    seed(db_path)
+    a = build_app(load_settings({}), database_path=db_path)
+    try:
+        second = add_daraz_like(a)  # same page, another listing at Rs. 700
+        a.products.set_compare_group(second.id, "Hangers")
+    finally:
+        a.close()
+    at = ui("My products")
+    next(t for t in at.text_input if t.label == "Compare group").input("hangers")
+    next(b for b in at.button if b.label == "Save changes").click().run()
+    assert "Saved." in texts(at)
+    at = ui("Analytics")
+    table = at.table[0].value
+    assert list(table["Price"]) == ["Rs. 600.00", "Rs. 700.00"]
+    assert list(table[""])[0] == "cheapest"
+    assert any("saves" in m.value for m in at.markdown)

@@ -96,6 +96,16 @@ def seed(db_path: Path) -> dict[str, object]:
         for price in ["1190", "1220"]:
             app.monitor.check(rack.id, saved_html=page_with_price(page, price, "412496561"))
 
+        # The same item from another seller, to show the cross-listing comparison on 'Analytics'.
+        url4 = DARAZ_URL.replace("i412496560", "i412496563")
+        other = app.products.add_product(
+            url4, Decimal("650"), name="Cloth hangers (12 pcs), other seller",
+            saved_html=page_with_price(page, "625", "412496563"),
+        ).product
+        app.monitor.record_added(other.id)
+        app.products.set_compare_group(hangers.id, "Cloth hangers 12 pcs")
+        app.products.set_compare_group(other.id, "cloth hangers 12 pcs")
+
         url3 = DARAZ_URL.replace("i412496560", "i412496562")
         paused = app.products.add_product(
             url3, Decimal("300"), name="Laundry basket (paused demo)",
@@ -116,12 +126,12 @@ def seed(db_path: Path) -> dict[str, object]:
 
         # Spread the observations over the past days so the chart has a time axis.
         with app.db.transaction() as conn:
-            for pid in (hangers.id, rack.id, paused.id):
+            for pid in (hangers.id, rack.id, paused.id):  # 'other' keeps today's time: a fresh offer
                 ids = [r[0] for r in conn.execute("SELECT id FROM price_history WHERE product_id = ? ORDER BY id", (pid,))]
                 for i, rid in enumerate(ids):
                     when = now - timedelta(days=len(ids) - 1 - i, hours=2)
                     conn.execute("UPDATE price_history SET checked_at = ? WHERE id = ?", (when.isoformat(timespec="microseconds"), rid))
-        return {"products": 3, "alerts_sent": len(sender.sent), "alerts": sender.sent}
+        return {"products": 4, "alerts_sent": len(sender.sent), "alerts": sender.sent}
     finally:
         app.close()
 
