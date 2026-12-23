@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "streamlit>=1.40,<2"]
+dev = ["pytest>=8.0", "streamlit>=1.40,<2", "selenium>=4.20,<5"]
 dashboard = ["streamlit>=1.40,<2"]
 
 [project.scripts]

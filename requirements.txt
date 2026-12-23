@@ -8,3 +8,4 @@ streamlit>=1.40,<2
 
 # Dev
 pytest>=8.0
+selenium>=4.20,<5
