@@ -25,16 +25,19 @@ from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.schedulers.base import BaseScheduler
 from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
 from price_pulse.core.exceptions import PricePulseError
 from price_pulse.notifications.service import NotificationService
+from price_pulse.scheduler.health import write_heartbeat
 from price_pulse.scheduler.worker import MonitorWorker
 
 logger = logging.getLogger(__name__)
 
 MONITOR_JOB = "monitor"
 RETRY_ALERTS_JOB = "retry-alerts"
+BACKUP_JOB = "backup"
 RETRY_ALERTS_MINUTES = 30
 
 
@@ -95,15 +98,27 @@ def build_scheduler(
     *,
     tick_minutes: int,
     scheduler_cls: type[BaseScheduler] = BlockingScheduler,
+    database_path: str | Path | None = None,
+    backup: Callable[[], object] | None = None,
 ) -> BaseScheduler:
+    """database_path: write a heartbeat after every tick (for `price-pulse health`).
+    backup: run once a day at 03:00 Sri Lanka time (21:30 UTC), on the same single
+    worker thread, so it never overlaps a check."""
     no_overlap = {"max_instances": 1, "coalesce": True, "misfire_grace_time": tick_minutes * 60}
     scheduler = scheduler_cls(
         executors={"default": ThreadPoolExecutor(max_workers=1)},
         job_defaults=no_overlap,
         timezone=UTC,
     )
+    def tick() -> None:
+        try:
+            worker.run_due()
+        finally:
+            if database_path is not None:
+                write_heartbeat(database_path)  # even after a failed tick: the scheduler is alive
+
     scheduler.add_job(
-        _safe(worker.run_due, MONITOR_JOB),
+        _safe(tick, MONITOR_JOB),
         IntervalTrigger(minutes=tick_minutes, timezone=UTC),
         id=MONITOR_JOB,
         name="check due products",
@@ -117,6 +132,14 @@ def build_scheduler(
         name="retry undelivered alerts",
         **no_overlap,
     )
+    if backup is not None:
+        scheduler.add_job(
+            _safe(backup, BACKUP_JOB),
+            CronTrigger(hour=21, minute=30, timezone=UTC),
+            id=BACKUP_JOB,
+            name="daily database backup",
+            **{**no_overlap, "misfire_grace_time": 6 * 3600},
+        )
     return scheduler
 
 
@@ -126,6 +149,7 @@ def run_forever(
     *,
     database_path: str | Path,
     tick_minutes: int,
+    backup: Callable[[], object] | None = None,
 ) -> None:
     """Block until Ctrl+C or SIGTERM. Finishes the current job before exiting.
 
@@ -137,7 +161,8 @@ def run_forever(
     """
     with single_instance_lock(database_path):
         scheduler = build_scheduler(
-            worker, notifier, tick_minutes=tick_minutes, scheduler_cls=BackgroundScheduler
+            worker, notifier, tick_minutes=tick_minutes, scheduler_cls=BackgroundScheduler,
+            database_path=database_path, backup=backup,
         )
         received: list[int] = []
 
@@ -146,6 +171,7 @@ def run_forever(
 
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)
+        write_heartbeat(database_path)
         scheduler.start()  # jobs run on the scheduler's single worker thread
         logger.info("scheduler started: checking due products every %d min", tick_minutes)
         while not received:

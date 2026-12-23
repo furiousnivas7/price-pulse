@@ -22,6 +22,11 @@ venv/
 *.sqlite
 *.sqlite3
 *.bak
+*.partial
+*.heartbeat
+*.heartbeat.tmp
+*.db.lock
+data/backups/
 
 # IDE
 .vscode/

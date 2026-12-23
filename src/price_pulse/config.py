@@ -52,6 +52,14 @@ _NTFY_TOPIC = re.compile(r"^[-_A-Za-z0-9]{1,64}$")
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
+def _private_ntfy_host(host: str) -> bool:
+    """localhost, or a one-word name like `ntfy`: a container on the private Docker network.
+
+    The token then never leaves the server (D-065). Anything with a dot must use https.
+    """
+    return host in _LOCAL_HOSTS or "." not in host
+
+
 @dataclass(frozen=True)
 class Settings:
     ntfy_server: str = "http://localhost:8080"
@@ -72,6 +80,8 @@ class Settings:
     aliexpress_app_key: str = field(default="", repr=False)
     aliexpress_app_secret: str = field(default="", repr=False)
     aliexpress_tracking_id: str = field(default="", repr=False)
+    backup_dir: Path | None = None  # None: <database folder>/backups
+    backup_keep: int = 7  # daily backups to keep; 0 turns the scheduler's backup job off
 
     @property
     def aliexpress_configured(self) -> bool:
@@ -107,7 +117,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     server = urlsplit(ntfy_server)
     if server.scheme not in {"http", "https"} or not server.hostname:
         raise ConfigError("NTFY_SERVER must be an http(s) URL, e.g. https://ntfy.example.com")
-    if server.scheme == "http" and server.hostname not in _LOCAL_HOSTS and ntfy_token:
+    if server.scheme == "http" and ntfy_token and not _private_ntfy_host(server.hostname):
         raise ConfigError("NTFY_SERVER must use https when NTFY_TOKEN is set (the token would travel in clear text)")
     if ntfy_topic and not _NTFY_TOPIC.match(ntfy_topic):
         raise ConfigError("NTFY_TOPIC may only contain letters, digits, '-' and '_' (max 64)")
@@ -133,4 +143,6 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         aliexpress_app_key=env.get("ALIEXPRESS_APP_KEY", "").strip(),
         aliexpress_app_secret=env.get("ALIEXPRESS_APP_SECRET", "").strip(),
         aliexpress_tracking_id=env.get("ALIEXPRESS_TRACKING_ID", "").strip(),
+        backup_dir=Path(env["BACKUP_DIR"].strip()) if env.get("BACKUP_DIR", "").strip() else None,
+        backup_keep=_get_int(env, "BACKUP_KEEP", defaults.backup_keep, minimum=0, maximum=365),
     )

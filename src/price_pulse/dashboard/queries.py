@@ -301,6 +301,8 @@ def settings_rows(settings: Settings) -> list[SettingRow]:
             shown = "set (hidden)" if value else "not set"
         elif isinstance(value, tuple):
             shown = ", ".join(value)
+        elif value is None:
+            shown = "default"
         else:
             shown = str(value)
         rows.append(SettingRow(name=f.name.upper(), value=shown))
