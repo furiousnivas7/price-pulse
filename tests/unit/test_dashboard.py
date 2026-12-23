@@ -339,3 +339,24 @@ def test_price_chart_fits_prices_and_shows_target(app):
     assert [v["price"] for v in line["data"]["values"]] == [700.0, 600.0]
     assert target["data"]["values"][0]["target"] == 650.0
     assert target["data"]["values"][0]["label"] == "target Rs. 650.00"
+
+
+def test_ui_page_redraws_after_an_action(ui, db_path):
+    """Found by the Selenium walkthrough: after Pause the page still offered 'Pause' instead of 'Resume'."""
+    seed(db_path)
+    at = ui("My products")
+    next(b for b in at.button if b.label == "Pause tracking").click().run()
+    labels = [b.label for b in at.button]
+    assert "Resume tracking" in labels and "Pause tracking" not in labels
+    assert "Paused." in texts(at)
+    next(b for b in at.button if b.label == "Resume tracking").click().run()
+    assert "Pause tracking" in [b.label for b in at.button]
+
+
+def test_ui_removed_product_disappears(ui, db_path):
+    seed(db_path)
+    at = ui("My products")
+    at.checkbox[0].check().run()
+    next(b for b in at.button if b.label == "Remove product").click().run()
+    assert "Removed." in texts(at)
+    assert "No products to show." in texts(at) and len(at.dataframe) == 0

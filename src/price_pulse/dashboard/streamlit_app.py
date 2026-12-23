@@ -29,15 +29,29 @@ def when(value: datetime | None) -> str:
     return value.astimezone().strftime("%Y-%m-%d %H:%M") if value else "-"
 
 
+FLASH_KEY = "_flash"
+
+
 def attempt(action: Callable[[], object], success: str) -> bool:
-    """Run an action and show a friendly message instead of a traceback."""
+    """Run an action. On success redraw the page so it shows the new state, with the message on top.
+
+    Without the rerun, the page would still show what it drew before the click
+    (e.g. a "Pause" button for a product that is now paused).
+    """
     try:
         action()
     except PricePulseError as exc:
         st.error(f"{type(exc).__name__}: {exc}")
         return False
-    st.success(success)
-    return True
+    st.session_state[FLASH_KEY] = success
+    st.rerun()
+    return True  # not reached: st.rerun() stops this run
+
+
+def show_flash() -> None:
+    message = st.session_state.pop(FLASH_KEY, None)
+    if message:
+        st.success(message)
 
 
 def read_upload(upload) -> str | None:  # type: ignore[no-untyped-def]
@@ -322,6 +336,7 @@ def main() -> None:
         st.error(f"Configuration error: {exc}")
         return
     try:
+        show_flash()
         RENDERERS[page](app, settings)
     finally:
         app.close()  # one connection per rerun: Streamlit runs each session in its own thread
