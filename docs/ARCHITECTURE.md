@@ -87,3 +87,15 @@ Monitor.check(id) -> ProductService.record_check -> analyze -> NotificationServi
                                                               -> mark_sent / mark_failed (+ backoff retries)
 ```
 State comes entirely from the `notifications` table (last sent alert, undelivered alerts), so it survives restarts. `retry_undelivered()` re-sends failed alerts. Phase 07 runs it on a schedule.
+
+## Scheduling (Phase 07)
+```
+price-pulse run -> lock <db>.lock -> APScheduler (1 worker thread)
+   every SCHEDULER_TICK_MINUTES: MonitorWorker.run_due()
+       -> check_schedule: active products in live stores with next_check_at <= now (oldest first, max MAX_CHECKS_PER_TICK)
+       -> Monitor.check(id) for each (one failure never stops the others)
+       -> check_log row + next_check_at (interval after ok, backoff after failure, D-045)
+   every 30 min: retry_undelivered alerts
+SIGTERM/Ctrl+C -> finish the current job, stop.
+```
+The schedule is in SQLite, so restarts lose nothing (D-043). `price-pulse run --once` does one round and exits (useful with cron).

@@ -8,7 +8,7 @@ Only these may be installed. To add one, ask the user, record the reason here an
 | requests | 01 | HTTP fetching |
 | beautifulsoup4 | 01 | HTML parsing |
 | python-dotenv | 01 | Load `.env` in dev (proposed, needs approval) |
-| APScheduler | 07 | Scheduled jobs |
+| APScheduler | 07 | Scheduled jobs. Installed 3.11.4, pinned `>=3.11,<4` (4.x is a rewrite). Pulls in `tzlocal` (transitive). |
 | streamlit | 08 | Dashboard |
 | pandas | 08/09 | Dashboard tables and analytics (proposed, needs approval) |
 

@@ -41,7 +41,8 @@ Master progress: **5/12 phases** (Phase 02 done apart from 2.8; Phase 06 built, 
 - [ ] 6.7 Receive an alert on your phone (needs you: ntfy app)
 
 ## Phase 07 — Scheduling
-- [ ] 7.1 Monitor job · [ ] 7.2 APScheduler setup · [ ] 7.3 Per-product intervals · [ ] 7.4 No overlap, restart recovery · [ ] 7.5 Logging
+- [x] 7.1 Monitor job · [x] 7.2 APScheduler setup · [x] 7.3 Per-product intervals · [x] 7.4 No overlap, restart recovery · [x] 7.5 Logging
+- Note: only stores with live access (AliExpress, once keys are set) are checked automatically. Daraz products show up in `price-pulse due` as manual.
 
 ## Phase 08 — Dashboard
 - [ ] 8.1 Overview · [ ] 8.2 Add product · [ ] 8.3 My products · [ ] 8.4 Price history chart · [ ] 8.5 Alerts · [ ] 8.6 Settings

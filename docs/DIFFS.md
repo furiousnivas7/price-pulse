@@ -10,4 +10,5 @@ Add a row after every reviewed and approved commit.
 | 2026-12-23 | 2142453..10dd0d3 | Phase 03 | validation, tracked product model + in-memory repo, product service (CRUD, pause/resume, duplicates) | 198 passed | user | Opus 5.5 |
 | 2026-12-23 | 53dbb7f..2d5eeea | Phase 04 | SQLite schema + migrations, repositories, transactions, price checks, CLI | 285 passed | user | Opus 5.5 |
 | 2026-12-23 | 77e5b4c..ea84238 | Phase 05 | price engine, analysis in service + CLI | 313 passed | user | Opus 5.5 |
-| 2026-12-23 | _pending_ | Phase 06 | ntfy client, alert rules, retries, schema v2, monitor, CLI alerts, local ntfy compose | 363 passed | pending | Opus 5.5 |
+| 2026-12-23 | 2481780..b1615af | Phase 06 | ntfy client, alert rules, retries, schema v2, monitor, CLI alerts, local ntfy compose | 363 passed | user | Opus 5.5 |
+| 2026-12-23 | _pending_ | Phase 07 | APScheduler runner, worker, schema v3 check log + schedule, failure backoff, lock file, CLI run/due | 397 passed | pending | Opus 5.5 |

@@ -10,6 +10,8 @@ Copy `.env.example` to `.env` (git-ignored). Never commit `.env`. Never paste re
 | `NOTIFY_COOLDOWN_HOURS` | no | `24` | Minimum time between two alerts for the same product (0 = no cooldown). |
 | `NOTIFY_MAX_ATTEMPTS` | no | `3` | Delivery attempts per round (2s, 4s, … backoff). Hard cap of 10 in total. |
 | `DATABASE_PATH` | no | `data/price_pulse.db` | SQLite file location. |
+| `SCHEDULER_TICK_MINUTES` | no | `5` | How often `price-pulse run` looks for due products (1–60). Each product still waits its own interval. |
+| `MAX_CHECKS_PER_TICK` | no | `20` | Most products checked in one round (1–500), so a backlog is spread out. |
 | `LOG_LEVEL` | no | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR`. |
 | `USER_AGENT` | no | `PricePulse/0.1 (personal project)` | Honest identifier sent with requests. |
 | `REQUEST_TIMEOUT_SECONDS` | no | `15` | Per-request timeout. |

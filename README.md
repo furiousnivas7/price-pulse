@@ -2,7 +2,7 @@
 
 Multi-store product price tracker with automated price-drop alerts (ntfy).
 
-**Status:** Phase 06 (ntfy notifications) built. Phase 07 (scheduling) next.
+**Status:** Phase 07 (scheduling) built. Phase 08 (dashboard) next.
 
 ## Quick start
 ```bash
@@ -39,6 +39,14 @@ price-pulse check 1 --html page.html                         # alerts once when 
 price-pulse alerts                                           # alert history
 price-pulse retry-alerts                                     # re-send failed alerts
 ```
+## Automatic checks
+```bash
+price-pulse run          # checks due products every 5 min until Ctrl+C (each product at its own interval)
+price-pulse run --once   # one round, then exit (for cron)
+price-pulse due          # what is due, and which products need a saved page from you
+```
+Only AliExpress (with API keys) is checked automatically. Daraz products are listed by `due` when it's time to save a fresh page and run `check --html`. Failed checks are retried with backoff and never stored as prices.
+
 Open http://localhost:8080 and subscribe to your topic to see alerts in the browser. For your phone, see `deploy/ntfy/docker-compose.yml`.
 
 ## Docs

@@ -147,6 +147,24 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-042 · 2026-12-23 · Local ntfy bound to 127.0.0.1, no auth (dev only)
 - Why: safe on a laptop. Auth, HTTPS and a pinned image come with the cloud deployment (Phase 11). iOS needs `upstream-base-url` for instant pushes from a self-hosted server.
 
+## D-043 · 2026-12-23 · Database-driven ticks, not one APScheduler job per product
+- Why: one job runs every `SCHEDULER_TICK_MINUTES` (default 5) and checks the products whose `check_schedule.next_check_at` has passed. The schedule lives in SQLite, so a restart loses nothing: anything that became due while the app was down is checked on the first tick (which runs right away). No APScheduler job store to keep in sync with the products table.
+
+## D-044 · 2026-12-23 · Three layers against overlapping checks
+- Why: (1) a lock file `<db>.lock` (flock) so a second `price-pulse run` exits at once; (2) a single worker thread, so the monitor and alert-retry jobs never share the SQLite connection at the same time; (3) `max_instances=1` + `coalesce=True` per job, so a slow tick isn't started twice and missed ticks (laptop asleep) collapse into one.
+
+## D-045 · 2026-12-23 · Failure backoff
+- Why: after a failure, retry sooner than the interval (30 min, 1 h, 2 h, … never later than the interval) so a blip doesn't cost a whole interval. After HTTP 403/429, wait longer instead: at least the interval or the site's Retry-After, doubling, up to 48 h. Respectful of the site (CONSTRAINTS).
+
+## D-046 · 2026-12-23 · Schema v3: check_schedule + check_log
+- Why: every check (manual or scheduled, ok or failed) is logged, so failed checks are visible without being prices (D-030) and the dashboard can count successful/failed checks. A failed check stores no price and sends no alert. Bugs are logged with their type and a generic message, never a traceback in the database.
+
+## D-047 · 2026-12-23 · Saved-page stores are never fetched by the scheduler
+- Why: Daraz is fixtures/saved pages only (D-017). The scheduler only picks stores that can fetch live (`ScraperManager.live_stores`). `price-pulse due` lists Daraz products as "needs you".
+
+## D-048 · 2026-12-23 · Adding a product counts as a check
+- Why: the first price is read when you add it, so the next scheduled check waits one interval instead of re-reading straight away.
+
 ## Pending
 - P-002: Streamlit vs alternatives (Phase 08).
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

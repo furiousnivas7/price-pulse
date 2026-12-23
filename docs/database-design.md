@@ -7,7 +7,9 @@ SQLite, through the standard-library `sqlite3`. The file is `DATABASE_PATH` (def
 ```
 products 1 ──< price_history
     1
-    └──< notifications >── 0..1 price_history
+    ├──< notifications >── 0..1 price_history
+    ├──1 check_schedule
+    └──< check_log >── 0..1 price_history
 ```
 
 ### products
@@ -49,6 +51,12 @@ Index: `(product_id, checked_at)`.
 | last_error | TEXT NULL | truncated to 500 characters |
 
 Index: `(product_id, created_at)`.
+
+### check_schedule (v3)
+One row per product that has been checked: `next_check_at`, `consecutive_failures`, `last_checked_at`, `last_status` (`ok`/`failed`), `last_error`. ON DELETE CASCADE. A product with no row is due now.
+
+### check_log (v3)
+Every check: `checked_at`, `status`, `error_type`, `error` (truncated), `price_history_id` (ON DELETE SET NULL). CHECK: `error_type` is set exactly when the check failed. Indexes on `(product_id, checked_at)` and `checked_at`.
 
 ## Why these choices
 - **Money in cents (INTEGER):** `MIN`/`MAX`/`ORDER BY` are correct and no floats are involved. Text would sort `"9" > "10"`. Both LKR and USD have 2 decimals.
