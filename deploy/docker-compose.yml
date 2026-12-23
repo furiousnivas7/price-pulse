@@ -1,0 +1,107 @@
+# Price Pulse production stack (Phase 11). See docs/deployment.md.
+#
+#   cd deploy
+#   cp env.production.example .env      (then fill it in; never commit it)
+#   docker compose up -d --build
+#
+# Services:
+#   app        the scheduler: checks due products, sends alerts, daily backup
+#   dashboard  Streamlit, published on the server's 127.0.0.1 only (SSH tunnel to see it)
+#   ntfy       your notification server, private network only, login required
+#   caddy      HTTPS for ntfy at https://$DOMAIN (free Let's Encrypt certificate)
+name: price-pulse
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app: &app
+  build:
+    context: ..
+  image: price-pulse:latest
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_PATH: /data/price_pulse.db
+    TZ: Asia/Colombo  # times shown by `docker compose exec app price-pulse ...` (stored times stay UTC)
+    NTFY_SERVER: http://ntfy  # private Docker network: the token never leaves the server (D-065)
+  volumes:
+    - app-data:/data
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  app:
+    <<: *app
+    command: ["price-pulse", "run"]
+    stop_grace_period: 60s  # let the product being checked finish (D-061)
+    healthcheck:
+      test: ["CMD", "price-pulse", "health", "--scheduler"]
+      interval: 1m
+      timeout: 15s
+      start_period: 1m
+      retries: 3
+    depends_on:
+      ntfy:
+        condition: service_healthy
+
+  dashboard:
+    <<: *app
+    command: ["price-pulse", "dashboard", "--address", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"  # never 0.0.0.0: the dashboard has no login
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=5)"]
+      interval: 1m
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      app:
+        condition: service_healthy  # the app creates and migrates the database first
+
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.4
+    command: serve
+    environment:
+      NTFY_BASE_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+      NTFY_UPSTREAM_BASE_URL: ${NTFY_UPSTREAM_BASE_URL:-}
+      TZ: Asia/Colombo
+    volumes:
+      - ./ntfy/server.prod.yml:/etc/ntfy/server.yml:ro
+      - ntfy-cache:/var/cache/ntfy
+      - ntfy-auth:/var/lib/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 http://localhost:80/v1/health -O - | grep -Eo '\"healthy\"\\s*:\\s*true' || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in deploy/.env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - ntfy
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  app-data:      # the SQLite database, heartbeat and daily backups: keep this
+  ntfy-auth:     # ntfy users and tokens
+  ntfy-cache:    # recent notifications (rebuilt if lost)
+  caddy-data:    # HTTPS certificates
+  caddy-config:

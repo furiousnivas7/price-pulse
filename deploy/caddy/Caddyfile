@@ -1,0 +1,11 @@
+# HTTPS in front of ntfy. Caddy gets and renews a free Let's Encrypt certificate
+# for $DOMAIN by itself (DOMAIN=localhost uses a local test certificate instead).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy ntfy:80
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+}

@@ -1,0 +1,11 @@
+# ntfy server config for PRODUCTION (Phase 11). base-url comes from NTFY_BASE_URL
+# in docker-compose.yml. Nobody can read or post without logging in.
+behind-proxy: true
+cache-file: "/var/cache/ntfy/cache.db"
+cache-duration: "72h"
+
+auth-file: "/var/lib/ntfy/user.db"
+auth-default-access: "deny-all"
+enable-signup: false
+enable-login: true
+
