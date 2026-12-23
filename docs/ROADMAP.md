@@ -45,7 +45,8 @@ Master progress: **5/12 phases** (Phase 02 done apart from 2.8; Phase 06 built, 
 - Note: only stores with live access (AliExpress, once keys are set) are checked automatically. Daraz products show up in `price-pulse due` as manual.
 
 ## Phase 08 — Dashboard
-- [ ] 8.1 Overview · [ ] 8.2 Add product · [ ] 8.3 My products · [ ] 8.4 Price history chart · [ ] 8.5 Alerts · [ ] 8.6 Settings
+- [x] 8.1 Overview · [x] 8.2 Add product · [x] 8.3 My products · [x] 8.4 Price history chart · [x] 8.5 Alerts · [x] 8.6 Settings
+- Later (user, D-049): replace the Streamlit UI with Flask (JSON API over `dashboard/queries.py`) + React.
 
 ## Phase 09 — Analytics
 - [ ] 9.1 min/max/avg · [ ] 9.2 Volatility and trend · [ ] 9.3 Cross-store comparison · [ ] 9.4 Observed vs estimate labelling

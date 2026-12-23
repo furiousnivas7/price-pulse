@@ -16,6 +16,7 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - **Phase 05 built:** `core/price_engine.py` (`analyze`, `PriceAnalysis`, `PriceDirection`, `ObservationStatus`, `meets_target`, `percent_change`), `CurrencyMismatchError`, `ProductService.analyze()`. The CLI `check`/`show` print the analysis and announce a newly reached target. 313 tests pass.
 - **Phase 06 built:** `notifications/ntfy.py` (NtfyClient, JSON publish), `templates.py`, `service.py` (decide, NotificationService with retries), `core/monitor.py` (Monitor.check), schema v2, CLI `alerts`/`notify-test`/`retry-alerts`. 363 tests pass. Live-tested against a real ntfy in Docker (delivery, no duplicate, outage then retry).
 - **Phase 07 built:** `core/schedule.py` (next_check_time rules, ScheduleRepository), schema v3 (`check_schedule`, `check_log`), `SqliteScheduleRepository`, `Monitor` logs every check (ok/failed) and moves the schedule, `Monitor.record_added`, `scheduler/worker.py` (MonitorWorker.run_due), `scheduler/runner.py` (build_scheduler, lock file, run_forever with SIGTERM), `logging_setup.py`, CLI `run [--once]` and `due`, `show` prints the schedule line. APScheduler 3.11.4 installed. 397 tests pass. Real `price-pulse run` tested: start, second instance refused, SIGTERM clean stop.
+- **Phase 08 built:** `dashboard/queries.py` (framework-free: overview, product_rows, price_history, alert_rows, settings_rows), `dashboard/streamlit_app.py` (6 pages), CLI `price-pulse dashboard` (127.0.0.1:8501), `.streamlit/config.toml`, Streamlit 1.69.0 as the `[dashboard]` extra. 419 tests pass (pages tested headless with AppTest). User plans Flask + React later (D-049).
 - Local ntfy: `docker compose -f deploy/ntfy/docker-compose.yml up -d` (it's running now on 127.0.0.1:8080; `down` to stop).
 - Open: task 2.8 (real AliExpress keys), 6.7 (phone).
 - B-001 (iCloud) is worked around by using `~/dev/price-pulse`.
@@ -27,8 +28,8 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - Decided: LKR only, self-hosted ntfy, cloud server deployment (D-008 to D-010).
 
 ## Next step
-1. User verifies Phase 07, commits and pushes.
-2. Phase 08: dashboard. Decide P-002 (Streamlit is in DEPENDENCIES but not installed yet: ask before installing). It reads the same SQLite file (WAL) while `price-pulse run` writes.
+1. User verifies Phase 08 in the browser (`price-pulse dashboard`), commits and pushes.
+2. Phase 09: analytics (min/max/avg exist per product; add volatility, trend, cross-store comparison, observed vs estimate labels). Put the calculations in a framework-free module like `queries.py`.
 First stores are Daraz then AliExpress (D-011). Task 2.0 is a feasibility and policy check, and it needs to come before any adapter code.
 
 ## Open questions
@@ -50,3 +51,4 @@ None blocking. Cloud provider and domain come later (P-003).
 - 2026-12-23 (Opus 5.5): Phase 04 verified (pushed). Phase 05 built: price engine, 313 tests pass.
 - 2026-12-23 (Opus 5.5): Phase 05 verified (pushed). Phase 06 built: notifications, 363 tests pass, live ntfy test OK.
 - 2026-12-23 (Opus 5.5): Phase 06 verified (pushed). Phase 07 built: scheduler, 397 tests pass, real run/lock/SIGTERM test OK.
+- 2026-12-23 (Opus 5.5): Phase 07 verified (pushed). User chose Streamlit now, Flask + React later. Phase 08 built: dashboard, 419 tests pass, served on 127.0.0.1 only.

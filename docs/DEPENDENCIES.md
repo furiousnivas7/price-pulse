@@ -9,8 +9,9 @@ Only these may be installed. To add one, ask the user, record the reason here an
 | beautifulsoup4 | 01 | HTML parsing |
 | python-dotenv | 01 | Load `.env` in dev (proposed, needs approval) |
 | APScheduler | 07 | Scheduled jobs. Installed 3.11.4, pinned `>=3.11,<4` (4.x is a rewrite). Pulls in `tzlocal` (transitive). |
-| streamlit | 08 | Dashboard |
-| pandas | 08/09 | Dashboard tables and analytics (proposed, needs approval) |
+| streamlit | 08 | Dashboard. Installed 1.69.0 as the optional `[dashboard]` extra (also in `[dev]` for tests), pinned `>=1.40,<2`. Brings pandas, numpy, pyarrow, altair, tornado/uvicorn transitively; our code doesn't import them. |
+| pandas | 08/09 | Only as a Streamlit dependency. Not used directly (D-049), so it is not approved for our code. |
+| Flask (+ React frontend) | later | Planned replacement for the Streamlit UI (user, D-049). Not installed: ask when the migration starts. |
 
 ## Dev
 | Package | Why |

@@ -165,6 +165,22 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-048 · 2026-12-23 · Adding a product counts as a check
 - Why: the first price is read when you add it, so the next scheduled check waits one interval instead of re-reading straight away.
 
+## D-049 · 2026-12-23 · Streamlit now, Flask + React later (resolves P-002)
+- User decision: Streamlit for the first dashboard, then move to Flask + React templates.
+- So the dashboard is split: `dashboard/queries.py` returns plain dataclasses (no Streamlit, pandas or Flask imports, enforced by a test), and `streamlit_app.py` only renders. Actions go through the existing ProductService/Monitor/NotificationService. The later Flask app serves `queries.py` as JSON and only the UI is rewritten.
+- Streamlit is an optional extra (`pip install -e ".[dashboard]"`) so the scheduler/Docker image needn't carry it.
+
+## D-050 · 2026-12-23 · Floats only for drawing the chart
+- Why: the chart library needs numbers. Prices are converted to float at the last moment, inside the chart call only. Stored, compared and displayed prices stay Decimal/strings.
+
+## D-051 · 2026-12-23 · Dashboard bound to 127.0.0.1, no login
+- Why: there is no authentication yet. `price-pulse dashboard` and `.streamlit/config.toml` bind to localhost, uploads are capped at 5 MB, Streamlit usage stats are off. Remote access (behind auth/HTTPS) is a Phase 10/11 topic.
+
+## D-052 · 2026-12-23 · One database connection per page load
+- Why: Streamlit runs each browser session in its own thread and reruns the script on every click. Opening the app per rerun and closing it at the end avoids sharing a connection across threads. SQLite WAL lets it read while `price-pulse run` writes.
+
+## D-053 · 2026-12-23 · Global settings stay in environment variables
+- Why: D-012 (env only). The Settings page shows every setting (secrets only as "set/not set") and explains how to change them. Per-product target and interval are edited on "My products".
+
 ## Pending
-- P-002: Streamlit vs alternatives (Phase 08).
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

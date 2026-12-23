@@ -2,7 +2,7 @@
 
 Multi-store product price tracker with automated price-drop alerts (ntfy).
 
-**Status:** Phase 07 (scheduling) built. Phase 08 (dashboard) next.
+**Status:** Phase 08 (dashboard) built. Phase 09 (analytics) next.
 
 ## Quick start
 ```bash
@@ -39,6 +39,13 @@ price-pulse check 1 --html page.html                         # alerts once when 
 price-pulse alerts                                           # alert history
 price-pulse retry-alerts                                     # re-send failed alerts
 ```
+## Dashboard
+```bash
+pip install -e ".[dashboard]"   # once (already included in .[dev])
+price-pulse dashboard           # opens http://localhost:8501
+```
+Pages: Overview, Add product (upload the saved page for Daraz), My products (edit, pause, check now, remove), Price history (chart), Alerts, Settings. It only listens on localhost: there is no login yet.
+
 ## Automatic checks
 ```bash
 price-pulse run          # checks due products every 5 min until Ctrl+C (each product at its own interval)

@@ -98,4 +98,13 @@ price-pulse run -> lock <db>.lock -> APScheduler (1 worker thread)
    every 30 min: retry_undelivered alerts
 SIGTERM/Ctrl+C -> finish the current job, stop.
 ```
-The schedule is in SQLite, so restarts lose nothing (D-043). `price-pulse run --once` does one round and exits (useful with cron).
+The schedule is in SQLite, so restarts lose nothing (D-043).
+
+## Dashboard (Phase 08)
+```
+price-pulse dashboard -> streamlit run dashboard/streamlit_app.py (127.0.0.1:8501)
+   each rerun: build_app() -> page renderer -> app.close()
+   reads:   dashboard/queries.py (overview, product_rows, price_history, alert_rows, settings_rows) -> plain dataclasses
+   actions: ProductService (add/update/pause/resume/remove), Monitor.check, NotificationService (retry, test)
+```
+`queries.py` has no UI imports, so a Flask JSON API + React UI can replace Streamlit later (D-049). `price-pulse run --once` does one round and exits (useful with cron).
