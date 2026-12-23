@@ -44,6 +44,8 @@ price-pulse retry-alerts                                     # re-send failed al
 pip install -e ".[dashboard]"   # once (already included in .[dev])
 price-pulse dashboard           # opens http://localhost:8501
 ```
+Check the pages without opening a browser: `python scripts/visual_check.py` (demo data, headless Chrome screenshots of every page, plus pytest) writes `build/visual-check/report.html`.
+
 Pages: Overview, Add product (upload the saved page for Daraz), My products (edit, pause, check now, remove), Price history (chart), Alerts, Settings. It only listens on localhost: there is no login yet.
 
 ## Automatic checks

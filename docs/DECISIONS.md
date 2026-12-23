@@ -182,5 +182,10 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-053 · 2026-12-23 · Global settings stay in environment variables
 - Why: D-012 (env only). The Settings page shows every setting (secrets only as "set/not set") and explains how to change them. Per-product target and interval are edited on "My products".
 
+## D-054 · 2026-12-23 · Visual check script for the dashboard
+- Why: AppTest proves the pages run, but not how they look. `scripts/visual_check.py` seeds a demo database through the real code (Daraz parser on the saved page with changed prices, monitor, alert rules with a stub sender), starts the dashboard on 127.0.0.1, screenshots every page with headless Chrome over the DevTools protocol (waits until Streamlit finishes drawing), runs pytest and writes `build/visual-check/report.html`. No store or ntfy server is contacted. It uses Chrome and `websockets` (already installed by Streamlit): no new package.
+- First run found 3 layout bugs the tests couldn't: chart y-axis from 0 (now `vega_lite_chart` with `zero: false` and a dashed target rule), products table too wide (errors moved to a notice), settings table clipped (now `st.table`).
+- The dashboard accepts `?page=<name>` links so each page can be opened directly.
+
 ## Pending
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

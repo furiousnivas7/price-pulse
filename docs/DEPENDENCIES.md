@@ -17,6 +17,7 @@ Only these may be installed. To add one, ask the user, record the reason here an
 | Package | Why |
 |---------|-----|
 | pytest | Testing |
+| (websockets) | Used only by `scripts/visual_check.py` to drive headless Chrome. Comes with Streamlit; not a direct dependency. Needs Chrome, Chromium or Brave installed. |
 | pytest-cov | Coverage (proposed) |
 | responses or requests-mock | Mock HTTP in tests (proposed, pick one) |
 | ruff | Lint and format (proposed) |
