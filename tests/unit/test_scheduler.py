@@ -21,35 +21,10 @@ from price_pulse.core.http import HttpClient
 from price_pulse.core.schedule import CheckStatus
 from price_pulse.scheduler import AlreadyRunningError, build_scheduler, single_instance_lock
 from price_pulse.scheduler.runner import MONITOR_JOB, RETRY_ALERTS_JOB
-from tests.conftest import ALIEXPRESS_URL, DARAZ_URL, FIXTURES, FakeResponse, load_json_fixture
+from tests.conftest import ALIEXPRESS_URL, DARAZ_URL, FIXTURES, FakeResponse, QueueSession, ali_ok
 
 PAGE = (FIXTURES / "daraz_in_stock.html").read_text(encoding="utf-8")
 ALI_URL_2 = "https://www.aliexpress.com/item/1005006999999999.html"
-
-
-class QueueSession:
-    """Fake requests.Session whose responses can be queued at any time."""
-
-    def __init__(self) -> None:
-        self.headers: dict[str, str] = {}
-        self.calls: list[str] = []
-        self.queue: list[object] = []
-
-    def request(self, method, url, **kwargs):
-        self.calls.append(url)
-        outcome = self.queue.pop(0)
-        if isinstance(outcome, BaseException):
-            raise outcome
-        return outcome
-
-
-def ali_ok(price: str = "12.99", product_id: int = 1005006123456789) -> FakeResponse:
-    data = load_json_fixture("aliexpress_productdetail_ok.json")
-    product = data["aliexpress_affiliate_productdetail_get_response"]["resp_result"]["result"]["products"]["product"][0]
-    product["target_sale_price"] = price
-    product["product_id"] = product_id
-    product["product_detail_url"] = f"https://www.aliexpress.com/item/{product_id}.html"
-    return FakeResponse(200, json_data=data)
 
 
 SETTINGS = load_settings({"ALIEXPRESS_APP_KEY": "k123", "ALIEXPRESS_APP_SECRET": "sec456"})
@@ -326,6 +301,91 @@ def test_single_instance_lock_blocks_second_scheduler(tmp_path):
                 pass
     with single_instance_lock(db):  # released afterwards
         pass
+
+
+def test_safe_job_logs_and_swallows_errors(caplog):
+    from price_pulse.scheduler.runner import _safe
+
+    def boom():
+        raise RuntimeError("bug in a job")
+
+    _safe(boom, "demo")()  # must not raise: one bad tick can't kill the scheduler
+    assert "job demo failed" in caplog.text and "bug in a job" in caplog.text
+
+
+def test_retry_alerts_does_nothing_without_ntfy(make_app):
+    from price_pulse.scheduler.runner import retry_alerts
+
+    app, _ = make_app()
+    assert not app.notifier.configured
+    retry_alerts(app.notifier)  # no error, no request
+
+
+def test_retry_alerts_logs_what_it_delivered(caplog):
+    from types import SimpleNamespace
+
+    from price_pulse.scheduler.runner import retry_alerts
+
+    sent, failed = SimpleNamespace(sent_at=datetime.now(UTC)), SimpleNamespace(sent_at=None)
+    notifier = SimpleNamespace(configured=True, retry_undelivered=lambda: [sent, failed])
+    caplog.set_level("INFO")
+    retry_alerts(notifier)
+    assert "retried 2 alert(s), 1 delivered" in caplog.text
+
+
+def test_run_forever_stops_cleanly_on_sigterm(make_app, monkeypatch, caplog, tmp_path):
+    import signal
+
+    from price_pulse.scheduler import runner
+
+    app, _ = make_app()
+    handlers, events = {}, []
+
+    class FakeScheduler:
+        def start(self):
+            events.append("start")
+            handlers[signal.SIGTERM](signal.SIGTERM, None)  # as if `kill` arrived while running
+
+        def shutdown(self, wait):
+            events.append(f"shutdown(wait={wait})")
+
+    monkeypatch.setattr(runner.signal, "signal", lambda sig, fn: handlers.__setitem__(sig, fn))
+    monkeypatch.setattr(runner, "build_scheduler", lambda *a, **k: FakeScheduler())
+    caplog.set_level("INFO")
+    runner.run_forever(app.worker, app.notifier, database_path=tmp_path / "pp.db", tick_minutes=5)
+    assert events == ["start", "shutdown(wait=True)"]  # finishes the current job before exiting
+    assert set(handlers) == {signal.SIGTERM, signal.SIGINT}
+    assert "received SIGTERM" in caplog.text and "scheduler stopped" in caplog.text
+
+
+def test_real_scheduler_process_stops_on_sigterm(tmp_path):
+    """End to end: `price-pulse run` as its own process, stopped with kill (what Docker/systemd send)."""
+    import os
+    import signal
+    import subprocess
+    import sys
+    import time
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("NTFY_", "ALIEXPRESS_"))}
+    env["PYTHONPATH"] = os.path.join(os.getcwd(), "src")
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "price_pulse.main", "--db", str(tmp_path / "pp.db"), "run"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+    )
+    try:
+        deadline, seen = time.monotonic() + 30, ""
+        while "scheduler started" not in seen:
+            assert time.monotonic() < deadline, seen
+            line = proc.stdout.readline()
+            assert line or proc.poll() is None, seen
+            seen += line
+        proc.send_signal(signal.SIGTERM)
+        rest, _ = proc.communicate(timeout=30)
+        assert proc.returncode == 0, seen + rest
+        assert "scheduler stopped" in rest
+    finally:
+        if proc.poll() is None:
+            proc.kill()
 
 
 def test_memory_database_needs_no_lock():

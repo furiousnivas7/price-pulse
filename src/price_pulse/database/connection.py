@@ -7,6 +7,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from price_pulse.core.exceptions import DatabaseBusyError
+
 BUSY_TIMEOUT_MS = 5000
 
 
@@ -33,8 +35,15 @@ class Database:
                 self._depth -= 1
             return
 
+        try:
+            self.conn.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as exc:
+            if "locked" in str(exc) or "busy" in str(exc):
+                raise DatabaseBusyError(
+                    "the database is busy (another Price Pulse program is writing); try again shortly"
+                ) from exc
+            raise
         self._depth = 1
-        self.conn.execute("BEGIN IMMEDIATE")
         try:
             yield self.conn
         except BaseException:
@@ -49,7 +58,7 @@ class Database:
         self.conn.close()
 
 
-def connect(path: str | Path) -> Database:
+def connect(path: str | Path, *, busy_timeout_ms: int = BUSY_TIMEOUT_MS) -> Database:
     """Open (and create if needed) the database with safe settings.
 
     path may be ":memory:" for tests.
@@ -61,11 +70,11 @@ def connect(path: str | Path) -> Database:
     # check_same_thread=False: the scheduler runs jobs on one worker thread (never
     # two at once, see scheduler/runner.py), so the connection is never shared concurrently.
     conn = sqlite3.connect(
-        str(path), isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000, check_same_thread=False
+        str(path), isolation_level=None, timeout=busy_timeout_ms / 1000, check_same_thread=False
     )
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+    conn.execute(f"PRAGMA busy_timeout = {int(busy_timeout_ms)}")
     if not in_memory:
         conn.execute("PRAGMA journal_mode = WAL")  # readers don't block the writer
         conn.execute("PRAGMA synchronous = NORMAL")

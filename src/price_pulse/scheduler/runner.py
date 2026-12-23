@@ -14,6 +14,7 @@ import fcntl
 import logging
 import os
 import signal
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import IO
 
 from apscheduler.executors.pool import ThreadPoolExecutor
+from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.schedulers.base import BaseScheduler
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.interval import IntervalTrigger
@@ -63,6 +65,9 @@ def single_instance_lock(database_path: str | Path) -> Iterator[None]:
         yield
     finally:
         handle.close()  # releases the lock
+
+
+STOP_POLL_SECONDS = 0.2
 
 
 def _safe(job: Callable[[], object], name: str) -> Callable[[], None]:
@@ -122,16 +127,29 @@ def run_forever(
     database_path: str | Path,
     tick_minutes: int,
 ) -> None:
-    """Block until Ctrl+C or SIGTERM. Finishes the current job before exiting."""
+    """Block until Ctrl+C or SIGTERM. Finishes the current job before exiting.
+
+    The signal handler only records the signal; the main loop does the shutdown and
+    the logging (B-007). A signal can arrive at any moment: while the scheduler is
+    still starting (shutting down from the handler then raised SchedulerNotRunningError),
+    or while the main thread holds a lock (a handler that takes a lock, like
+    threading.Event.set, can then deadlock). A plain list append takes no lock.
+    """
     with single_instance_lock(database_path):
-        scheduler = build_scheduler(worker, notifier, tick_minutes=tick_minutes)
+        scheduler = build_scheduler(
+            worker, notifier, tick_minutes=tick_minutes, scheduler_cls=BackgroundScheduler
+        )
+        received: list[int] = []
 
         def stop(signum: int, _frame: object) -> None:
-            logger.info("received %s, finishing the current job and stopping", signal.Signals(signum).name)
-            scheduler.shutdown(wait=True)  # let the product being checked finish
+            received.append(signum)
 
         signal.signal(signal.SIGTERM, stop)
         signal.signal(signal.SIGINT, stop)
+        scheduler.start()  # jobs run on the scheduler's single worker thread
         logger.info("scheduler started: checking due products every %d min", tick_minutes)
-        scheduler.start()  # blocks
+        while not received:
+            time.sleep(STOP_POLL_SECONDS)
+        logger.info("received %s, finishing the current job and stopping", signal.Signals(received[0]).name)
+        scheduler.shutdown(wait=True)  # let the product being checked finish
         logger.info("scheduler stopped")

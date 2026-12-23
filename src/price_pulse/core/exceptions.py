@@ -35,6 +35,10 @@ class CurrencyMismatchError(PricePulseError):
     """Prices in different currencies were about to be compared."""
 
 
+class DatabaseBusyError(PricePulseError):
+    """Another program held the database for longer than the busy timeout."""
+
+
 class TrackedProductNotFoundError(PricePulseError):
     """No tracked product has the given id."""
 
