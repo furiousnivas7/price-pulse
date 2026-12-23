@@ -305,7 +305,7 @@ def test_trend_slope_and_days_to_target_wording():
     from price_pulse.analytics import figure_text
 
     figs = {f.key: f for f in product_stats(PRD, LKR, Decimal("220000")).figures()}
-    assert figure_text(figs["trend_slope"]) == "-Rs. 11,500.00 per day"
+    assert figure_text(figs["trend_slope"]) == "-Rs. 11,500.00/day"
     assert figs["days_to_target"].value is None and figs["days_to_target"].note == "already at or below the target"
     rising = {f.key: f for f in product_stats([rec(0, "100"), rec(1, "110"), rec(2, "120")], LKR, Decimal("90")).figures()}
     assert rising["days_to_target"].value is None

@@ -26,6 +26,18 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 SAVE_PAGE_HELP = "In your browser open the product page, then File > Save Page As > 'Web Page, HTML Only'."
 
 
+_MD_SPECIAL = set("\\`*_{}[]()#+-.!|<>~$:")
+
+
+def md(text: object) -> str:
+    """Escape text from stores, users or errors before it goes into a widget that renders Markdown.
+
+    Product names come from store pages: unescaped, a title like ![x](https://tracker/p.png)
+    would make the browser load an outside image (D-062).
+    """
+    return "".join("\\" + ch if ch in _MD_SPECIAL else ch for ch in str(text))
+
+
 def when(value: datetime | None) -> str:
     return value.astimezone().strftime("%Y-%m-%d %H:%M") if value else "-"
 
@@ -42,7 +54,7 @@ def attempt(action: Callable[[], object], success: str) -> bool:
     try:
         action()
     except PricePulseError as exc:
-        st.error(f"{type(exc).__name__}: {exc}")
+        st.error(f"{type(exc).__name__}: {md(exc)}")
         return False
     st.session_state[FLASH_KEY] = success
     st.rerun()
@@ -128,10 +140,10 @@ def page_add(app: App, settings: Settings) -> None:
         )
         app.monitor.record_added(result.product.id)  # type: ignore[arg-type]
     except PricePulseError as exc:
-        st.error(f"{type(exc).__name__}: {exc}")
+        st.error(f"{type(exc).__name__}: {md(exc)}")
         return
     p, obs = result.product, result.observation
-    st.success(f"Tracking product {p.id}: {p.name}")
+    st.success(f"Tracking product {p.id}: {md(p.name)}")
     st.write(f"Current price: **{format_money(obs.price, obs.currency)}** · Target: **{format_money(p.target_price, p.currency)}**")
     if result.target_already_met:
         st.info("The current price already meets your target.")
@@ -164,7 +176,8 @@ def page_products(app: App, settings: Settings) -> None:
     )
     for r in rows:
         if r.last_error:
-            st.warning(f"[{r.id}] {r.name[:40]}: last check failed at {when(r.last_checked_at)}: {r.last_error}")
+            st.warning(f"\\[{r.id}\\] {md(r.name[:40])}: last check failed at {md(when(r.last_checked_at))}: "
+                       f"{md(r.last_error)}")
 
     st.subheader("Manage a product")
     pid = product_picker(app, "Product", key="manage_pick")
@@ -172,7 +185,7 @@ def page_products(app: App, settings: Settings) -> None:
         return
     product = app.products.get_product(pid)
     row = queries.product_row(app, product)
-    st.markdown(f"[Open the product page]({row.url})")
+    st.link_button("Open the product page", row.url)
 
     with st.form("update_product"):
         target = st.text_input("Target price", value=str(product.target_price))
@@ -285,14 +298,14 @@ def page_analytics(app: App, settings: Settings) -> None:
         st.info("Nothing to compare yet. On 'My products', give the same 'Compare group' to the same item at "
                 "two or more stores.")
     for c in results:
-        st.markdown(f"**{c.group}**")
+        st.markdown(f"**{md(c.group)}**")
         st.table([
             {
                 "Store": o.store,
-                "Product": o.name[:50],
+                "Product": md(o.name[:50]),
                 "Price": format_money(o.price, o.currency) if o.price is not None else "n/a",
                 "Checked": when(o.observed_at),
-                "": "cheapest" if c.cheapest.get(o.currency) is o else o.reason,
+                "": "cheapest" if c.cheapest.get(o.currency) is o else md(o.reason),
             }
             for o in c.offers
         ])
@@ -382,7 +395,7 @@ def page_settings(app: App, settings: Settings) -> None:
     c[0].metric("Notifications", "on" if settings.notifications_configured else "off")
     c[1].metric("AliExpress API", "configured" if settings.aliexpress_configured else "no keys")
     c[2].metric("Scheduler tick", f"{settings.scheduler_tick_minutes} min")
-    st.table([{"Variable": r.name, "Value": r.value} for r in queries.settings_rows(settings)])
+    st.table([{"Variable": md(r.name), "Value": md(r.value)} for r in queries.settings_rows(settings)])
 
 
 RENDERERS = {
@@ -406,7 +419,7 @@ def main() -> None:
         settings = load_settings()
         app = build_app(settings)
     except (ConfigError, SchemaVersionError, PricePulseError) as exc:
-        st.error(f"Configuration error: {exc}")
+        st.error(f"Configuration error: {md(exc)}")
         return
     try:
         show_flash()

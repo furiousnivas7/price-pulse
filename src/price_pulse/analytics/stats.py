@@ -148,7 +148,7 @@ def figure_text(f: Figure) -> str:
         return "-"
     if isinstance(f.value, Decimal) and f.unit and f.unit not in {"%", "days"}:
         text = ("-" if f.value < 0 else "") + format_money(abs(f.value), f.unit)
-        return text + (" per day" if f.key == "trend_slope" else "")
+        return text + ("/day" if f.key == "trend_slope" else "")
     if f.unit == "%":
         return f"{'+' if f.value > 0 and f.key in {'change_since_first'} else ''}{f.value}%"  # type: ignore[operator]
     if f.unit == "days":
