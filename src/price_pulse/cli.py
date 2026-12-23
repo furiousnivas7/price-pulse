@@ -13,6 +13,7 @@
     price-pulse retry-alerts         re-send alerts that failed to deliver
     price-pulse due                  what is due for a check (and what needs a saved page)
     price-pulse run [--once]         check due products on a schedule (Ctrl+C to stop)
+    price-pulse dashboard            open the web dashboard on http://localhost:8501
 """
 
 from __future__ import annotations
@@ -170,6 +171,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     run_p = sub.add_parser("run", help="check due products on a schedule until stopped")
     run_p.add_argument("--once", action="store_true", help="run one round of checks and exit (for cron or testing)")
+
+    dash = sub.add_parser("dashboard", help="open the web dashboard (needs: pip install -e '.[dashboard]')")
+    dash.add_argument("--port", type=int, default=8501)
     return parser
 
 
@@ -338,6 +342,38 @@ def _cmd_run(app: App, args: argparse.Namespace, out: TextIO, settings: Settings
     return 0
 
 
+def dashboard_command(database_path: str, port: int) -> tuple[list[str], dict[str, str]]:
+    """The streamlit command line and environment. Bound to localhost: the dashboard has no login."""
+    import os
+    from pathlib import Path
+
+    script = Path(__file__).parent / "dashboard" / "streamlit_app.py"
+    argv = [
+        sys.executable, "-m", "streamlit", "run", str(script),
+        "--server.address", "127.0.0.1",
+        "--server.port", str(port),
+        "--server.maxUploadSize", "5",
+        "--browser.gatherUsageStats", "false",
+    ]
+    return argv, {**os.environ, "DATABASE_PATH": database_path}
+
+
+def _cmd_dashboard(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    import importlib.util
+    import subprocess
+
+    if importlib.util.find_spec("streamlit") is None:
+        raise PricePulseError("Streamlit is not installed. Run: pip install -e '.[dashboard]'")
+    argv, env = dashboard_command(app.database_path, args.port)
+    app.close()
+    print(f"Dashboard: http://localhost:{args.port}  (Ctrl+C to stop)", file=out)
+    out.flush()
+    try:
+        return subprocess.call(argv, env=env)
+    except KeyboardInterrupt:
+        return 0
+
+
 def _cmd_retry_alerts(app: App, args: argparse.Namespace, out: TextIO) -> int:
     if not app.notifier.configured:
         raise PricePulseError("notifications are not configured (set NTFY_TOPIC)")
@@ -393,6 +429,7 @@ def run(
         "notify-test": _cmd_notify_test,
         "retry-alerts": _cmd_retry_alerts,
         "due": _cmd_due,
+        "dashboard": _cmd_dashboard,
         "run": lambda a, ns, o: _cmd_run(a, ns, o, settings),  # type: ignore[arg-type]
     }
     try:
