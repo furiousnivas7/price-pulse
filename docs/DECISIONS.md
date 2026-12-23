@@ -194,5 +194,16 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-056 · 2026-12-23 · Dashboard redraws after every successful action
 - Why: found by the Selenium walkthrough. Streamlit draws the page top to bottom, so after "Pause tracking" the page still offered "Pause" (and an edited target or a removed product stayed in the table) until the next click. Now a successful action stores its message, calls `st.rerun()`, and the message shows at the top of the fresh page. Covered by new AppTest tests.
 
+## D-057 · 2026-12-23 · Every analytics figure says how it was obtained
+- Why: PRD FR-12 ("observed values are labelled separately from estimates"). Each figure is `observed` (a price that was seen: current, lowest, highest), `calculated` (exact maths on observations: averages, % changes, volatility, drop counts) or `estimate` (the fitted trend, its slope, days to target). The CLI prints the label in brackets; the dashboard groups figures under those three headings. `analytics/` is pure Decimal code with no UI imports (like `queries.py`, D-049).
+
+## D-058 · 2026-12-23 · Statistic definitions
+- Average = mean of priced observations. "Average over time" weights each price by how long it lasted until the next observation, so frequent checks don't skew it. Volatility = population standard deviation as a % of the mean. Lowest/highest keep their first occurrence. Unpriced (out of stock, no price) observations never count as prices (CLAUDE rule 6) but do end the previous price's duration.
+- Trend = least-squares line over the last 30 days; needs 3+ prices spanning at least a day. Under 1% change across the window is "flat". "Days to target" only when the trend is falling towards a target above the current price, and never beyond a year. It is labelled "not a prediction".
+
+## D-059 · 2026-12-23 · Cross-store comparison by compare groups (schema v4)
+- Why: Price Pulse can't know that two listings are the same item and variant, so you say so: `products.compare_group` (1-80 chars, matched ignoring case and spacing). `price-pulse group ID NAME`, or the field on "My products".
+- Only offers in the same currency are ranked (no LKR/USD conversion, D-008/D-016). Out-of-stock, unpriced, never-priced and stale offers (older than 2 x interval, at least 24 h) are listed with the reason but are never "cheapest". Shipping and import costs are not included, and the page says so.
+
 ## Pending
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

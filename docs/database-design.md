@@ -55,6 +55,9 @@ Index: `(product_id, created_at)`.
 ### check_schedule (v3)
 One row per product that has been checked: `next_check_at`, `consecutive_failures`, `last_checked_at`, `last_status` (`ok`/`failed`), `last_error`. ON DELETE CASCADE. A product with no row is due now.
 
+### products.compare_group (v4)
+Optional group name (1-80 chars, CHECK) marking listings of the same item for cross-store comparison. Partial index on non-null values.
+
 ### check_log (v3)
 Every check: `checked_at`, `status`, `error_type`, `error` (truncated), `price_history_id` (ON DELETE SET NULL). CHECK: `error_type` is set exactly when the check failed. Indexes on `(product_id, checked_at)` and `checked_at`.
 

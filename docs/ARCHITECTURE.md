@@ -107,4 +107,13 @@ price-pulse dashboard -> streamlit run dashboard/streamlit_app.py (127.0.0.1:850
    reads:   dashboard/queries.py (overview, product_rows, price_history, alert_rows, settings_rows) -> plain dataclasses
    actions: ProductService (add/update/pause/resume/remove), Monitor.check, NotificationService (retry, test)
 ```
-`queries.py` has no UI imports, so a Flask JSON API + React UI can replace Streamlit later (D-049). `price-pulse run --once` does one round and exits (useful with cron).
+`queries.py` has no UI imports, so a Flask JSON API + React UI can replace Streamlit later (D-049).
+
+## Analytics (Phase 09)
+```
+analytics/stats.py    product_stats(records, currency, target) -> ProductStats -> figures() (observed / calculated / estimate)
+                      trend(): least squares over 30 days, days to target (estimate)
+analytics/compare.py  make_offer(product, latest record, now) -> Offer; compare(group, offers) -> Comparison
+dashboard/queries.py  product_analytics(app, id), comparisons(app), compare_groups(app)  (glue to the database)
+CLI: stats ID, group ID NAME|--clear, compare      Dashboard: "Analytics" page, "Compare group" field
+``` `price-pulse run --once` does one round and exits (useful with cron).

@@ -11,6 +11,7 @@ Track this so that when a bug appears you know which model and session wrote the
 | 2026-12-23 | Claude Opus 5.5 | Phase 04: database, CLI | Repository contract tests run on both implementations. |
 | 2026-12-23 | Claude Opus 5.5 | Phase 05: price comparison engine | Worth a second-model review (see Plan). |
 | 2026-12-23 | Claude Opus 5.5 | Phase 06: notifications | Live-tested against ntfy in Docker. Alert rules worth a second-model review. |
+| 2026-12-23 | Claude Opus 5.5 | Phase 09: analytics | Statistics checked against the PRD example by hand (incl. least-squares slope). Trend/days-to-target are labelled estimates. |
 | 2026-12-23 | Claude Opus 5.5 | Phase 08: Streamlit dashboard | Pages tested headless with Streamlit AppTest; served page checked. Not viewed in a real browser by the model. |
 | 2026-12-23 | Claude Opus 5.5 | Phase 07: scheduling | Real `price-pulse run` tested (start, lock, SIGTERM). Scheduled live checks unproven until AliExpress keys exist. |
 

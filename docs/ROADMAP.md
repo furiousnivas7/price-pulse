@@ -49,7 +49,7 @@ Master progress: **5/12 phases** (Phase 02 done apart from 2.8; Phase 06 built, 
 - Later (user, D-049): replace the Streamlit UI with Flask (JSON API over `dashboard/queries.py`) + React.
 
 ## Phase 09 — Analytics
-- [ ] 9.1 min/max/avg · [ ] 9.2 Volatility and trend · [ ] 9.3 Cross-store comparison · [ ] 9.4 Observed vs estimate labelling
+- [x] 9.1 min/max/avg (+ median, time-weighted average) · [x] 9.2 Volatility and trend · [x] 9.3 Cross-store comparison (compare groups) · [x] 9.4 Observed vs estimate labelling
 
 ## Phase 10 — Reliability, security, testing
 - [ ] 10.1 Failure-scenario tests (403/429, timeouts, DB lock, ntfy down, restart mid-job) · [ ] 10.2 Security pass (SSRF, secrets, logging) · [ ] 10.3 Coverage review

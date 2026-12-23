@@ -19,6 +19,7 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - **Phase 08 built:** `dashboard/queries.py` (framework-free: overview, product_rows, price_history, alert_rows, settings_rows), `dashboard/streamlit_app.py` (6 pages), CLI `price-pulse dashboard` (127.0.0.1:8501), `.streamlit/config.toml`, Streamlit 1.69.0 as the `[dashboard]` extra. 419 tests pass (pages tested headless with AppTest). User plans Flask + React later (D-049).
 - **Phase 08 follow-up:** `scripts/visual_check.py` (D-054) screenshots every dashboard page on demo data and runs pytest. It found and fixed 3 layout bugs (chart axis, wide table, clipped settings). Dashboard supports `?page=` links. 420 tests pass. `.agents/` and `.claude/skills/` (Streamlit agent skills, not created by Claude) are untracked: user decides whether to keep them.
 - **Selenium walkthrough (D-055):** `scripts/selenium_walkthrough.py`, 18/18 checks pass headless; the alert is really delivered to the local ntfy and shown in its web app. It found a stale-page bug (D-056), fixed with flash message + `st.rerun()`. 422 tests pass. Selenium 4.55.0 in `[dev]`.
+- **Phase 09 built:** `analytics/stats.py` (product_stats, figures with observed/calculated/estimate kinds, trend, time-weighted mean, figure_text), `analytics/compare.py` (offers, compare), schema v4 `products.compare_group`, `ProductService.set_compare_group`, queries `product_analytics`/`comparisons`/`compare_groups`, CLI `stats`/`group`/`compare`, dashboard "Analytics" page + "Compare group" field. 450 tests pass; visual check shows 7 pages; Selenium walkthrough 18/18.
 - Local ntfy: `docker compose -f deploy/ntfy/docker-compose.yml up -d` (it's running now on 127.0.0.1:8080; `down` to stop).
 - Open: task 2.8 (real AliExpress keys), 6.7 (phone).
 - B-001 (iCloud) is worked around by using `~/dev/price-pulse`.
@@ -30,8 +31,8 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - Decided: LKR only, self-hosted ntfy, cloud server deployment (D-008 to D-010).
 
 ## Next step
-1. User verifies Phase 08 in the browser (`price-pulse dashboard`), commits and pushes.
-2. Phase 09: analytics (min/max/avg exist per product; add volatility, trend, cross-store comparison, observed vs estimate labels). Put the calculations in a framework-free module like `queries.py`.
+1. User verifies Phase 09 (`price-pulse stats 1`, dashboard "Analytics"), commits and pushes.
+2. Phase 10: reliability, security, testing. Failure-scenario tests (403/429, timeouts, DB locked, ntfy down, restart mid-job), security pass (SSRF, secrets, logging), coverage review (pytest-cov is still "proposed": ask before installing).
 First stores are Daraz then AliExpress (D-011). Task 2.0 is a feasibility and policy check, and it needs to come before any adapter code.
 
 ## Open questions
@@ -56,3 +57,4 @@ None blocking. Cloud provider and domain come later (P-003).
 - 2026-12-23 (Opus 5.5): Phase 07 verified (pushed). User chose Streamlit now, Flask + React later. Phase 08 built: dashboard, 419 tests pass, served on 127.0.0.1 only.
 - 2026-12-23 (Opus 5.5): Phase 08 pushed. Added the visual check script at the user's request; it found 3 layout bugs, fixed. 420 tests pass. Report shown to the user as an artifact page.
 - 2026-12-23 (Opus 5.5): User approved Selenium. Added the watchable walkthrough; it found the stale-page bug, fixed. 422 tests pass, walkthrough 18/18.
+- 2026-12-23 (Opus 5.5): Selenium work pushed. Phase 09 built: analytics + compare groups (schema v4), 450 tests pass.

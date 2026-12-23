@@ -2,7 +2,7 @@
 
 Multi-store product price tracker with automated price-drop alerts (ntfy).
 
-**Status:** Phase 08 (dashboard) built. Phase 09 (analytics) next.
+**Status:** Phase 09 (analytics) built. Phase 10 (reliability, security, testing) next.
 
 ## Quick start
 ```bash
@@ -49,6 +49,15 @@ Watch it being used: `python scripts/selenium_walkthrough.py` opens Chrome and c
 Check the pages without opening a browser: `python scripts/visual_check.py` (demo data, headless Chrome screenshots of every page, plus pytest) writes `build/visual-check/report.html`.
 
 Pages: Overview, Add product (upload the saved page for Daraz), My products (edit, pause, check now, remove), Price history (chart), Alerts, Settings. It only listens on localhost: there is no login yet.
+
+## Analytics
+```bash
+price-pulse stats 1                     # lowest, highest, averages, volatility, trend, each labelled observed/calculated/estimate
+price-pulse group 1 "Lenovo LOQ 15 16GB"   # mark listings of the same item...
+price-pulse group 2 "Lenovo LOQ 15 16GB"
+price-pulse compare                     # ...and see which is cheapest (same currency only, shipping not included)
+```
+The dashboard has the same on its "Analytics" page, with the fitted trend drawn on the chart.
 
 ## Automatic checks
 ```bash
