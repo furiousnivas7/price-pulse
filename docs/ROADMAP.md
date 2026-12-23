@@ -52,7 +52,7 @@ Master progress: **5/12 phases** (Phase 02 done apart from 2.8; Phase 06 built, 
 - [x] 9.1 min/max/avg (+ median, time-weighted average) · [x] 9.2 Volatility and trend · [x] 9.3 Cross-store comparison (compare groups) · [x] 9.4 Observed vs estimate labelling
 
 ## Phase 10 — Reliability, security, testing
-- [ ] 10.1 Failure-scenario tests (403/429, timeouts, DB lock, ntfy down, restart mid-job) · [ ] 10.2 Security pass (SSRF, secrets, logging) · [ ] 10.3 Coverage review
+- [x] 10.1 Failure-scenario tests (403/429, timeouts, DB lock, ntfy down, restart mid-job) · [x] 10.2 Security pass (SSRF, secrets, logging), see docs/SECURITY.md · [x] 10.3 Coverage review (95.5%, floor 90%)
 
 ## Phase 11 — Deployment
 - [ ] 11.0 Choose the cloud provider and domain (P-003)

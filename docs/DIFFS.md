@@ -14,4 +14,5 @@ Add a row after every reviewed and approved commit.
 | 2026-12-23 | 9237cd9..c054510 | Phase 07 | APScheduler runner, worker, schema v3 check log + schedule, failure backoff, lock file, CLI run/due | 397 passed | user | Opus 5.5 |
 | 2026-12-23 | 1e055bf..a28ad94 | Phase 08 | dashboard queries layer, Streamlit UI (6 pages), price-pulse dashboard command | 419 passed | user | Opus 5.5 |
 | 2026-12-23 | 9856654..27368c8 | Phase 08 follow-up | visual check script, Selenium walkthrough, chart/table layout fixes, redraw after actions, ?page= links | 422 passed, walkthrough 18/18 | user | Opus 5.5 |
-| 2026-12-23 | _pending_ | Phase 09 | analytics stats + trend + labels, compare groups (schema v4), CLI stats/group/compare, Analytics page | 450 passed, walkthrough 18/18 | pending | Opus 5.5 |
+| 2026-12-23 | ca05abf..61bce29 | Phase 09 | analytics stats + trend + labels, compare groups (schema v4), CLI stats/group/compare, Analytics page | 450 passed, walkthrough 18/18 | user | Opus 5.5 |
+| 2026-12-23 | _pending_ | Phase 10 | redirect/size-cap hardening, ntfy no-redirect, DatabaseBusyError, Markdown escaping, clean SIGTERM shutdown, failure-scenario + security tests, pytest-cov | 500 passed, coverage 95.5%, walkthrough 18/18 | pending | Opus 5.5 |

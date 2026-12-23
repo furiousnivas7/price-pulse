@@ -12,7 +12,9 @@ pip install -e ".[dev]"
 cp .env.example .env          # optional; then: set -a; source .env; set +a
 python -m price_pulse.main    # or: price-pulse
 pytest -q
+pytest --cov
 ```
+`pytest --cov` also prints line and branch coverage and fails below 90%.
 
 ## Using it
 ```bash
@@ -79,6 +81,7 @@ Open http://localhost:8080 and subscribe to your topic to see alerts in the brow
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Why choices were made |
 | [docs/ROADMAP.md](docs/ROADMAP.md) · [CHECKLIST.md](docs/CHECKLIST.md) | Tasks and verification |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | Session-to-session context |
+| [docs/SECURITY.md](docs/SECURITY.md) | Every security protection and the test that proves it |
 | [docs/BUGS.md](docs/BUGS.md) · [DIFFS.md](docs/DIFFS.md) · [ROLLBACK.md](docs/ROLLBACK.md) | Bug ledger, audit trail, recovery |
 | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) · [ENV.template.md](docs/ENV.template.md) · [MODELS.md](docs/MODELS.md) | Packages, secrets, model log |
 

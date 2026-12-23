@@ -205,5 +205,19 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 - Why: Price Pulse can't know that two listings are the same item and variant, so you say so: `products.compare_group` (1-80 chars, matched ignoring case and spacing). `price-pulse group ID NAME`, or the field on "My products".
 - Only offers in the same currency are ranked (no LKR/USD conversion, D-008/D-016). Out-of-stock, unpriced, never-priced and stale offers (older than 2 x interval, at least 24 h) are listed with the reason but are never "cheapest". Shipping and import costs are not included, and the page says so.
 
+## D-060 · 2026-12-23 · Redirects re-checked, responses capped
+- Why: B-003, B-004. The HTTP client never lets `requests` follow redirects. Each hop must be https and on the allowlist again, at most 3 hops; a 303 becomes a GET without the form data. Bodies are streamed and capped at 5 MiB. Error bodies are never read. ntfy never follows redirects (a redirect is a permanent error, not retried).
+
+## D-061 · 2026-12-23 · Database busy and clean shutdown
+- A write that can't get the SQLite lock within the busy timeout (5 s) raises `DatabaseBusyError`; the worker logs it as a failed check and the product stays due, so nothing is half-written or lost.
+- `run_forever` uses a BackgroundScheduler; the SIGTERM/SIGINT handler only records the signal, and the main loop calls `shutdown(wait=True)` (B-007). The current check finishes before exit.
+- A crash after a price is stored but before the schedule moves means the product is checked again: at-least-once, never lost, and the alert rules stop a second alert.
+
+## D-062 · 2026-12-23 · Escape store text in the dashboard
+- Why: B-005. Anything that came from a store or a user (names, groups, error text) goes through `md()` before Streamlit renders it as Markdown. The product page is opened with `st.link_button`, not a Markdown link. Plain web addresses can still be auto-linked by Streamlit: accepted, documented in SECURITY.md.
+
+## D-063 · 2026-12-23 · pytest-cov and a 90% floor
+- User approved pytest-cov (dev only). `pytest --cov` measures line + branch coverage of `price_pulse` and fails under 90%. Current: 95.5%. The floor is a guard against untested new code, not a target to chase; the failure-scenario and security tests matter more than the number.
+
 ## Pending
 - P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).

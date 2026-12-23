@@ -19,12 +19,12 @@ Only these may be installed. To add one, ask the user, record the reason here an
 | pytest | Testing |
 | selenium | Browser walkthrough `scripts/selenium_walkthrough.py` (user-approved 2026-12-23, D-055). Installed 4.55.0, pinned `>=4.20,<5`. Dev only: the app never imports it. Selenium Manager fetches the matching chromedriver. |
 | (websockets) | Used only by `scripts/visual_check.py` to drive headless Chrome. Comes with Streamlit; not a direct dependency. Needs Chrome, Chromium or Brave installed. |
-| pytest-cov | Coverage (proposed) |
+| pytest-cov | Coverage report and a 90% floor (user-approved 2026-12-23, D-063). Installed 7.1.0 (brings `coverage` 7.18.0), pinned `>=5,<8`. Run `pytest --cov`. |
 | responses or requests-mock | Mock HTTP in tests (proposed, pick one) |
 | ruff | Lint and format (proposed) |
 
 ## Not approved (don't install)
-Selenium, Playwright, Scrapy, SQLAlchemy, proxy and rotation libraries, and CAPTCHA solvers. Playwright needs a decision first if a permitted JS-rendered store requires it.
+Selenium or Playwright **for scraping stores** (Selenium is approved only for driving our own dashboard), Scrapy, SQLAlchemy, proxy and rotation libraries, and CAPTCHA solvers. Playwright needs a decision first if a permitted JS-rendered store requires it.
 
 ## Standard library preferred
 `sqlite3`, `decimal`, `logging`, `dataclasses`, `urllib.parse`, `ipaddress`, `unittest.mock`.

@@ -20,6 +20,7 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - **Phase 08 follow-up:** `scripts/visual_check.py` (D-054) screenshots every dashboard page on demo data and runs pytest. It found and fixed 3 layout bugs (chart axis, wide table, clipped settings). Dashboard supports `?page=` links. 420 tests pass. `.agents/` and `.claude/skills/` (Streamlit agent skills, not created by Claude) are untracked: user decides whether to keep them.
 - **Selenium walkthrough (D-055):** `scripts/selenium_walkthrough.py`, 18/18 checks pass headless; the alert is really delivered to the local ntfy and shown in its web app. It found a stale-page bug (D-056), fixed with flash message + `st.rerun()`. 422 tests pass. Selenium 4.55.0 in `[dev]`.
 - **Phase 09 built:** `analytics/stats.py` (product_stats, figures with observed/calculated/estimate kinds, trend, time-weighted mean, figure_text), `analytics/compare.py` (offers, compare), schema v4 `products.compare_group`, `ProductService.set_compare_group`, queries `product_analytics`/`comparisons`/`compare_groups`, CLI `stats`/`group`/`compare`, dashboard "Analytics" page + "Compare group" field. 450 tests pass; visual check shows 7 pages; Selenium walkthrough 18/18.
+- **Phase 10 built:** HTTP client follows redirects by hand (allowlist + https per hop, max 3) and caps bodies at 5 MiB; ntfy refuses redirects; `DatabaseBusyError`; dashboard escapes store text (`md()`), product link is a button; `run_forever` shuts down from the main loop (B-007 race fixed). New tests: `tests/integration/test_failure_scenarios.py` (21), `tests/unit/test_security.py` (24), scheduler shutdown tests. pytest-cov 7.1.0 in `[dev]`, floor 90%, current 95.5%. `docs/SECURITY.md` lists every protection with its test. 500 tests pass; visual check 7 pages; Selenium 18/18.
 - Local ntfy: `docker compose -f deploy/ntfy/docker-compose.yml up -d` (it's running now on 127.0.0.1:8080; `down` to stop).
 - Open: task 2.8 (real AliExpress keys), 6.7 (phone).
 - B-001 (iCloud) is worked around by using `~/dev/price-pulse`.
@@ -31,8 +32,8 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - Decided: LKR only, self-hosted ntfy, cloud server deployment (D-008 to D-010).
 
 ## Next step
-1. User verifies Phase 09 (`price-pulse stats 1`, dashboard "Analytics"), commits and pushes.
-2. Phase 10: reliability, security, testing. Failure-scenario tests (403/429, timeouts, DB locked, ntfy down, restart mid-job), security pass (SSRF, secrets, logging), coverage review (pytest-cov is still "proposed": ask before installing).
+1. User reviews Phase 10 (`pytest --cov`, docs/SECURITY.md), commits and pushes.
+2. Phase 11: deployment. Needs P-003 first: which cloud provider and which domain (for HTTPS ntfy). Then Dockerfile + compose (app, ntfy, reverse proxy), persistent volume, restart policy, backups. The dashboard has no login, so it must stay private or go behind auth.
 First stores are Daraz then AliExpress (D-011). Task 2.0 is a feasibility and policy check, and it needs to come before any adapter code.
 
 ## Open questions
