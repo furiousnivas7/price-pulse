@@ -71,7 +71,8 @@ class NtfyClient:
             headers["Authorization"] = f"Bearer {self.token}"
         try:
             response = self.session.post(
-                f"{self.server}/", json=self.payload(message), headers=headers, timeout=self.timeout_seconds
+                f"{self.server}/", json=self.payload(message), headers=headers, timeout=self.timeout_seconds,
+                allow_redirects=False,  # never resend the token somewhere else (D-060)
             )
         except requests.Timeout:
             raise NotificationError(f"ntfy timed out after {self.timeout_seconds}s", retryable=True) from None
@@ -79,6 +80,10 @@ class NtfyClient:
             raise NotificationError(f"cannot reach ntfy server: {type(exc).__name__}", retryable=True) from None
 
         status = response.status_code
+        if 300 <= status < 400:
+            raise NotificationError(
+                f"ntfy answered with a redirect (HTTP {status}): check NTFY_SERVER (http vs https?)", retryable=False
+            )
         if status in (401, 403):
             raise NotificationError(f"ntfy rejected the request (HTTP {status}): check NTFY_TOKEN", retryable=False)
         if status == 429:
