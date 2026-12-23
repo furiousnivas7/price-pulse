@@ -43,6 +43,11 @@ class ScraperManager:
     def stores(self) -> list[str]:
         return [a.store for a in self._adapters]
 
+    @property
+    def live_stores(self) -> list[str]:
+        """Stores the scheduler can check unattended right now."""
+        return [a.store for a in self._adapters if a.can_fetch_live]
+
     def resolve(self, url: str) -> tuple[BaseScraper, str]:
         """Return (adapter, normalized_url). Raises InvalidURLError or UnsupportedStoreError."""
         normalized = validate_url(url, self._allowed_hosts)

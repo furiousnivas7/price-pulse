@@ -87,3 +87,13 @@ def test_invalid_notification_settings(env):
 
 def test_http_token_allowed_for_localhost():
     assert load_settings({"NTFY_SERVER": "http://localhost:8080", "NTFY_TOKEN": "tk_x"}).ntfy_token == "tk_x"
+
+
+def test_scheduler_settings_defaults_and_bounds():
+    s = load_settings({})
+    assert (s.scheduler_tick_minutes, s.max_checks_per_tick) == (5, 20)
+    s = load_settings({"SCHEDULER_TICK_MINUTES": "15", "MAX_CHECKS_PER_TICK": "50"})
+    assert (s.scheduler_tick_minutes, s.max_checks_per_tick) == (15, 50)
+    for env in ({"SCHEDULER_TICK_MINUTES": "0"}, {"SCHEDULER_TICK_MINUTES": "61"}, {"MAX_CHECKS_PER_TICK": "501"}):
+        with pytest.raises(ConfigError):
+            load_settings(env)

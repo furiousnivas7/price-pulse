@@ -90,6 +90,10 @@ class DarazAdapter(BaseScraper):
         item_id, sku_id = match.groups()
         return f"{item_id}-{sku_id}" if sku_id else item_id
 
+    @property
+    def can_fetch_live(self) -> bool:
+        return False  # saved pages only (D-017)
+
     def extract_product(self, url: str) -> ProductData:
         raise LiveAccessDisabledError(
             "Live fetching from Daraz is disabled (Terms of Use). "

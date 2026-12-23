@@ -18,7 +18,7 @@ class ConfigError(ValueError):
     """Raised when a configuration value is missing or invalid."""
 
 
-def _get_int(env: dict[str, str], name: str, default: int, minimum: int = 1) -> int:
+def _get_int(env: dict[str, str], name: str, default: int, minimum: int = 1, maximum: int | None = None) -> int:
     raw = env.get(name, "").strip()
     if not raw:
         return default
@@ -28,6 +28,8 @@ def _get_int(env: dict[str, str], name: str, default: int, minimum: int = 1) -> 
         raise ConfigError(f"{name} must be an integer, got {raw!r}") from exc
     if value < minimum:
         raise ConfigError(f"{name} must be >= {minimum}, got {value}")
+    if maximum is not None and value > maximum:
+        raise ConfigError(f"{name} must be <= {maximum}, got {value}")
     return value
 
 
@@ -57,6 +59,8 @@ class Settings:
     ntfy_token: str = field(default="", repr=False)  # secret: never shown in repr/logs
     notify_cooldown_hours: int = 24
     notify_max_attempts: int = 3
+    scheduler_tick_minutes: int = 5
+    max_checks_per_tick: int = 20
     database_path: Path = Path("data/price_pulse.db")
     log_level: str = "INFO"
     user_agent: str = "PricePulse/0.1 (personal project)"
@@ -114,6 +118,8 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
         ntfy_token=ntfy_token,
         notify_cooldown_hours=_get_int(env, "NOTIFY_COOLDOWN_HOURS", defaults.notify_cooldown_hours, minimum=0),
         notify_max_attempts=_get_int(env, "NOTIFY_MAX_ATTEMPTS", defaults.notify_max_attempts),
+        scheduler_tick_minutes=_get_int(env, "SCHEDULER_TICK_MINUTES", defaults.scheduler_tick_minutes, maximum=60),
+        max_checks_per_tick=_get_int(env, "MAX_CHECKS_PER_TICK", defaults.max_checks_per_tick, maximum=500),
         database_path=Path(env.get("DATABASE_PATH", "").strip() or defaults.database_path),
         log_level=log_level,
         user_agent=env.get("USER_AGENT", "").strip() or defaults.user_agent,

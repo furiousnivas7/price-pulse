@@ -13,6 +13,7 @@ requires-python = ">=3.11"
 dependencies = [
     "requests>=2.31",
     "beautifulsoup4>=4.12",
+    "APScheduler>=3.11,<4",
 ]
 
 [project.optional-dependencies]

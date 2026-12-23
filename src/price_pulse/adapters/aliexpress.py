@@ -117,6 +117,10 @@ class AliExpressAdapter(BaseScraper):
     def __init__(self, client: AliExpressApiClient | None) -> None:
         self._client = client
 
+    @property
+    def can_fetch_live(self) -> bool:
+        return self._client is not None  # only with API keys
+
     def product_id_from_url(self, url: str) -> str:
         match = _ITEM_PATH.match(urlsplit(url).path)
         if not match:

@@ -23,6 +23,11 @@ class BaseScraper(ABC):
     currency: ClassVar[str]
     supports_saved_pages: ClassVar[bool] = False
 
+    @property
+    def can_fetch_live(self) -> bool:
+        """True if extract_product() can run unattended (the scheduler only checks these stores)."""
+        return True
+
     def extract_from_html(self, html: str, url: str) -> ProductData:
         """Parse a page the user saved in their browser. Only some stores support this."""
         raise ScrapeError(f"{self.store} does not support saved pages")
