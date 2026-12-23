@@ -62,7 +62,34 @@ ALTER TABLE notifications ADD COLUMN price_minor INTEGER CHECK (price_minor IS N
 CREATE INDEX ix_notifications_status ON notifications (status);
 """
 
-MIGRATIONS: tuple[str, ...] = (V1_INITIAL, V2_NOTIFICATION_PRICE)
+# v3 (Phase 07): when each product is next due, and a log of every check
+# (successful or failed) for the dashboard's success/failure counts.
+V3_CHECK_SCHEDULE = """
+CREATE TABLE check_schedule (
+    product_id           INTEGER PRIMARY KEY REFERENCES products (id) ON DELETE CASCADE,
+    next_check_at        TEXT    NOT NULL,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0 CHECK (consecutive_failures >= 0),
+    last_checked_at      TEXT,
+    last_status          TEXT    CHECK (last_status IS NULL OR last_status IN ('ok', 'failed')),
+    last_error           TEXT
+);
+CREATE INDEX ix_check_schedule_next ON check_schedule (next_check_at);
+
+CREATE TABLE check_log (
+    id               INTEGER PRIMARY KEY,
+    product_id       INTEGER NOT NULL REFERENCES products (id) ON DELETE CASCADE,
+    checked_at       TEXT    NOT NULL,
+    status           TEXT    NOT NULL CHECK (status IN ('ok', 'failed')),
+    error_type       TEXT,
+    error            TEXT,
+    price_history_id INTEGER REFERENCES price_history (id) ON DELETE SET NULL,
+    CHECK ((status = 'ok') = (error_type IS NULL))
+);
+CREATE INDEX ix_check_log_product_time ON check_log (product_id, checked_at);
+CREATE INDEX ix_check_log_time ON check_log (checked_at);
+"""
+
+MIGRATIONS: tuple[str, ...] = (V1_INITIAL, V2_NOTIFICATION_PRICE, V3_CHECK_SCHEDULE)
 
 
 class SchemaVersionError(RuntimeError):

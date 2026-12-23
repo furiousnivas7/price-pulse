@@ -16,6 +16,7 @@ from price_pulse.core.history import (
 from price_pulse.core.models import ProductData
 from price_pulse.core.money import from_minor_units, to_minor_units
 from price_pulse.core.products import ProductStatus, TrackedProduct
+from price_pulse.core.schedule import CheckLogEntry, CheckStats, CheckStatus, ScheduleState
 from price_pulse.database.connection import Database
 
 MAX_ERROR_LENGTH = 500
@@ -301,3 +302,120 @@ class SqliteNotificationRepository:
             "SELECT 1 FROM notifications WHERE price_history_id = ? LIMIT 1", (price_record_id,)
         ).fetchone()
         return row is not None
+
+
+# ---------------------------------------------------------------- check schedule
+class SqliteScheduleRepository:
+    def __init__(self, db: Database) -> None:
+        self._db = db
+
+    @staticmethod
+    def _state(row: sqlite3.Row | None) -> ScheduleState | None:
+        if row is None:
+            return None
+        return ScheduleState(
+            product_id=row["product_id"],
+            next_check_at=_dt(row["next_check_at"]),  # type: ignore[arg-type]
+            consecutive_failures=row["consecutive_failures"],
+            last_checked_at=_dt(row["last_checked_at"]),
+            last_status=CheckStatus(row["last_status"]) if row["last_status"] else None,
+            last_error=row["last_error"],
+        )
+
+    def get(self, product_id: int) -> ScheduleState | None:
+        return self._state(
+            self._db.conn.execute("SELECT * FROM check_schedule WHERE product_id = ?", (product_id,)).fetchone()
+        )
+
+    def due_product_ids(self, now: datetime, stores: list[str], limit: int) -> list[int]:
+        """Active products in the given stores that were never checked or whose time has come, oldest first."""
+        if not stores:
+            return []
+        marks = ", ".join("?" * len(stores))
+        rows = self._db.conn.execute(
+            f"""SELECT p.id FROM products p
+                LEFT JOIN check_schedule s ON s.product_id = p.id
+                WHERE p.status = 'active' AND p.store IN ({marks})
+                  AND (s.next_check_at IS NULL OR s.next_check_at <= ?)
+                ORDER BY COALESCE(s.next_check_at, ''), p.id
+                LIMIT ?""",
+            (*stores, _ts(now), limit),
+        ).fetchall()
+        return [r["id"] for r in rows]
+
+    def record(
+        self,
+        product_id: int,
+        checked_at: datetime,
+        status: CheckStatus,
+        next_check_at: datetime,
+        *,
+        error_type: str | None = None,
+        error: str | None = None,
+        price_record_id: int | None = None,
+    ) -> ScheduleState:
+        """Log the check and move the schedule, in one transaction."""
+        error = error[:MAX_ERROR_LENGTH] if error else None
+        if status is CheckStatus.FAILED and not error_type:
+            error_type = "Error"
+        with self._db.transaction() as conn:
+            conn.execute(
+                """INSERT INTO check_log (product_id, checked_at, status, error_type, error, price_history_id)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (
+                    product_id,
+                    _ts(checked_at),
+                    status.value,
+                    error_type if status is CheckStatus.FAILED else None,
+                    error if status is CheckStatus.FAILED else None,
+                    price_record_id,
+                ),
+            )
+            conn.execute(
+                """INSERT INTO check_schedule
+                       (product_id, next_check_at, consecutive_failures, last_checked_at, last_status, last_error)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT (product_id) DO UPDATE SET
+                       next_check_at = excluded.next_check_at,
+                       consecutive_failures = CASE WHEN excluded.last_status = 'ok' THEN 0
+                                                   ELSE check_schedule.consecutive_failures + 1 END,
+                       last_checked_at = excluded.last_checked_at,
+                       last_status = excluded.last_status,
+                       last_error = excluded.last_error""",
+                (
+                    product_id,
+                    _ts(next_check_at),
+                    0 if status is CheckStatus.OK else 1,
+                    _ts(checked_at),
+                    status.value,
+                    error if status is CheckStatus.FAILED else None,
+                ),
+            )
+        return self.get(product_id)  # type: ignore[return-value]
+
+    def recent_log(self, product_id: int, limit: int = 10) -> list[CheckLogEntry]:
+        rows = self._db.conn.execute(
+            """SELECT * FROM (SELECT * FROM check_log WHERE product_id = ? ORDER BY checked_at DESC, id DESC LIMIT ?)
+               ORDER BY checked_at, id""",
+            (product_id, limit),
+        ).fetchall()
+        return [
+            CheckLogEntry(
+                id=r["id"],
+                product_id=r["product_id"],
+                checked_at=_dt(r["checked_at"]),  # type: ignore[arg-type]
+                status=CheckStatus(r["status"]),
+                error_type=r["error_type"],
+                error=r["error"],
+                price_record_id=r["price_history_id"],
+            )
+            for r in rows
+        ]
+
+    def stats(self, since: datetime | None = None) -> CheckStats:
+        row = self._db.conn.execute(
+            """SELECT COALESCE(SUM(status = 'ok'), 0) AS ok, COALESCE(SUM(status = 'failed'), 0) AS failed
+               FROM check_log WHERE ? IS NULL OR checked_at >= ?""",
+            (_ts(since) if since else None, _ts(since) if since else None),
+        ).fetchone()
+        return CheckStats(ok=row["ok"], failed=row["failed"])

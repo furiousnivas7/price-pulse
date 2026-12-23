@@ -6,6 +6,7 @@ from price_pulse.database.repositories import (
     SqliteNotificationRepository,
     SqlitePriceHistoryRepository,
     SqliteProductRepository,
+    SqliteScheduleRepository,
 )
 
 __all__ = [
@@ -14,6 +15,7 @@ __all__ = [
     "SqliteNotificationRepository",
     "SqlitePriceHistoryRepository",
     "SqliteProductRepository",
+    "SqliteScheduleRepository",
     "connect",
     "migrate",
     "schema_version",

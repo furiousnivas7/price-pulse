@@ -32,8 +32,8 @@ def tables(db):
 
 
 def test_migrate_creates_schema_and_sets_version(db):
-    assert {"products", "price_history", "notifications"} <= tables(db)
-    assert schema_version(db) == len(MIGRATIONS) == 2
+    assert {"products", "price_history", "notifications", "check_schedule", "check_log"} <= tables(db)
+    assert schema_version(db) == len(MIGRATIONS) == 3
 
 
 def test_migrate_is_idempotent(db):
@@ -54,7 +54,7 @@ def test_upgrade_from_v1_keeps_existing_data(monkeypatch):
     )
     monkeypatch.undo()
 
-    assert migrate(database) == 2
+    assert migrate(database) == len(MIGRATIONS)
     row = database.conn.execute("SELECT message, price_minor FROM notifications").fetchone()
     assert tuple(row) == ("old", None)
     with pytest.raises(sqlite3.IntegrityError):
