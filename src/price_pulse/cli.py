@@ -17,6 +17,9 @@
     price-pulse stats ID             statistics and trend for one product
     price-pulse group ID NAME        mark products as the same item (--clear to remove)
     price-pulse compare              compare the same item across stores
+    price-pulse backup [--list]      snapshot the database (verified) and keep the newest N
+    price-pulse restore FILE         put a backup back (the current database is saved first)
+    price-pulse health [--scheduler] exit 0 if healthy (used by Docker)
 """
 
 from __future__ import annotations
@@ -187,7 +190,82 @@ def build_parser() -> argparse.ArgumentParser:
 
     dash = sub.add_parser("dashboard", help="open the web dashboard (needs: pip install -e '.[dashboard]')")
     dash.add_argument("--port", type=int, default=8501)
+    dash.add_argument(
+        "--address", default="127.0.0.1",
+        help="interface to listen on (default 127.0.0.1; Docker uses 0.0.0.0 and publishes to localhost only)",
+    )
+
+    bk = sub.add_parser("backup", help="snapshot the database into the backup folder")
+    bk.add_argument("--dir", help="backup folder (default: BACKUP_DIR or <database folder>/backups)")
+    bk.add_argument("--keep", type=int, help="how many backups to keep (default: BACKUP_KEEP or 7)")
+    bk.add_argument("--list", action="store_true", help="list backups instead of making one")
+
+    rs = sub.add_parser("restore", help="replace the database with a backup (stop the scheduler first)")
+    rs.add_argument("file")
+    rs.add_argument("--yes", action="store_true", help="don't ask for confirmation")
+
+    hl = sub.add_parser("health", help="check the database (and with --scheduler, the heartbeat); exit 1 if unhealthy")
+    hl.add_argument("--scheduler", action="store_true", help="also require a recent scheduler heartbeat")
     return parser
+
+
+def _maintenance_command(
+    args: argparse.Namespace, settings: Settings, out: TextIO, err: TextIO, confirm: Callable[[str], str]
+) -> int:
+    """backup / restore / health: these work on the file and must not create or migrate it first."""
+    from price_pulse.database import backup as backups
+
+    db_path = Path(args.db) if args.db else settings.database_path
+    if args.command == "health":
+        from price_pulse.scheduler.health import check_health
+
+        problems = check_health(db_path, tick_minutes=settings.scheduler_tick_minutes, scheduler=args.scheduler)
+        for problem in problems:
+            print(f"unhealthy: {problem}", file=err)
+        if not problems:
+            print("healthy", file=out)
+        return 1 if problems else 0
+
+    folder = Path(args.dir) if getattr(args, "dir", None) else settings.backup_dir or backups.default_backup_dir(db_path)
+    try:
+        if args.command == "backup" and args.list:
+            found = backups.list_backups(folder)
+            for path in found:
+                print(f"{path}  ({path.stat().st_size:,} bytes)", file=out)
+            print(f"{len(found)} backup(s) in {folder}", file=out)
+            return 0
+        if args.command == "backup":
+            keep = args.keep if args.keep is not None else (settings.backup_keep or 7)
+            info = backups.backup(db_path, folder, keep=keep)
+            print(f"Backup saved: {info.path} ({info.products} product(s), {info.prices} price(s), verified)", file=out)
+            if info.pruned:
+                print(f"Removed {len(info.pruned)} old backup(s); keeping the newest {keep}.", file=out)
+            return 0
+
+        from price_pulse.database import connect, migrate
+        from price_pulse.scheduler import AlreadyRunningError, single_instance_lock
+
+        products, prices = backups.verify(args.file)
+        print(f"Backup {args.file}: {products} product(s), {prices} price(s), intact.", file=out)
+        if not args.yes and confirm(f"Replace {db_path} with it? [y/N] ").strip().lower() not in {"y", "yes"}:
+            print("Cancelled.", file=out)
+            return 1
+        try:
+            with single_instance_lock(db_path):  # no scheduler may write during a restore
+                safety = backups.restore(args.file, db_path)
+                db = connect(db_path)
+                try:
+                    version = migrate(db)  # an older backup is brought up to the current schema
+                finally:
+                    db.close()
+        except AlreadyRunningError:
+            print("Error: the scheduler is running. Stop it first (docker compose stop app).", file=err)
+            return 1
+        print(f"Restored (schema v{version}). The previous database was saved as {safety}.", file=out)
+        return 0
+    except PricePulseError as exc:
+        print(f"Error: {exc}", file=err)
+        return 1
 
 
 def _cmd_add(app: App, args: argparse.Namespace, out: TextIO) -> int:
@@ -351,40 +429,62 @@ def _cmd_run(app: App, args: argparse.Namespace, out: TextIO, settings: Settings
         return 0 if report.failed == 0 else 2
     print(f"Price Pulse is running: checking due products every {settings.scheduler_tick_minutes} min. Ctrl+C to stop.", file=out)
     out.flush()
-    run_forever(app.worker, app.notifier, database_path=app.database_path, tick_minutes=settings.scheduler_tick_minutes)
+    backup_job = None
+    if settings.backup_keep > 0 and app.database_path != ":memory:":
+        from price_pulse.database.backup import backup, default_backup_dir
+
+        folder = settings.backup_dir or default_backup_dir(app.database_path)
+
+        def backup_job() -> None:
+            import logging
+
+            info = backup(app.database_path, folder, keep=settings.backup_keep)
+            logging.getLogger("price_pulse.backup").info(
+                "backup saved: %s (%d products, %d prices), removed %d old", info.path.name,
+                info.products, info.prices, len(info.pruned),
+            )
+
+    run_forever(
+        app.worker, app.notifier, database_path=app.database_path,
+        tick_minutes=settings.scheduler_tick_minutes, backup=backup_job,
+    )
     return 0
 
 
-def dashboard_command(database_path: str, port: int) -> tuple[list[str], dict[str, str]]:
-    """The streamlit command line and environment. Bound to localhost: the dashboard has no login."""
+def dashboard_command(database_path: str, port: int, address: str = "127.0.0.1") -> tuple[list[str], dict[str, str]]:
+    """The streamlit command line and environment. Localhost by default: the dashboard has no login.
+
+    In Docker it listens on 0.0.0.0 inside the container, and compose publishes the port to
+    127.0.0.1 on the server only (reach it through an SSH tunnel, docs/deployment.md)."""
     import os
     from pathlib import Path
 
     script = Path(__file__).parent / "dashboard" / "streamlit_app.py"
     argv = [
         sys.executable, "-m", "streamlit", "run", str(script),
-        "--server.address", "127.0.0.1",
+        "--server.address", address,
         "--server.port", str(port),
         "--server.maxUploadSize", "5",
         "--browser.gatherUsageStats", "false",
+        "--server.headless", "true",  # no "enter your email" prompt or browser launch (Docker has no terminal)
+        "--server.fileWatcherType", "none",
     ]
     return argv, {**os.environ, "DATABASE_PATH": database_path}
 
 
 def _cmd_dashboard(app: App, args: argparse.Namespace, out: TextIO) -> int:
     import importlib.util
-    import subprocess
+    import os
 
     if importlib.util.find_spec("streamlit") is None:
         raise PricePulseError("Streamlit is not installed. Run: pip install -e '.[dashboard]'")
-    argv, env = dashboard_command(app.database_path, args.port)
+    argv, env = dashboard_command(app.database_path, args.port, args.address)
     app.close()
     print(f"Dashboard: http://localhost:{args.port}  (Ctrl+C to stop)", file=out)
     out.flush()
-    try:
-        return subprocess.call(argv, env=env)
-    except KeyboardInterrupt:
-        return 0
+    # Become Streamlit instead of starting a child: Ctrl+C and `docker stop` reach it directly.
+    os.execve(argv[0], argv, env)
+    return 0  # not reached
 
 
 def _cmd_stats(app: App, args: argparse.Namespace, out: TextIO) -> int:
@@ -474,6 +574,14 @@ def run(
             return 1
         print("\nRun 'price-pulse --help' to see commands.", file=out)
         return 0
+
+    if args.command in {"backup", "restore", "health"}:
+        try:
+            settings = settings or load_settings()
+        except ConfigError as exc:
+            print(f"Error: {exc}", file=err)
+            return 1
+        return _maintenance_command(args, settings, out, err, confirm)
 
     try:
         settings = settings or load_settings()
