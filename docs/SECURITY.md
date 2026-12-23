@@ -33,12 +33,19 @@ Phase 10 review, 2026-12-23. Each line names the test that proves it. Run them a
 
 ## Known limits (accepted for now)
 - **Plain web addresses still become links on the dashboard.** Streamlit links `www.example.com` even when escaped. A hostile product name could therefore show a clickable link, but not an image or anything that loads by itself. Phase 11/Flask can render names as plain text.
-- **No login on the dashboard.** It must not be exposed to the internet as it is. Phase 11 puts it behind the reverse proxy with authentication, or keeps it private (SSH tunnel).
+- **No login on the dashboard.** It must not be exposed to the internet as it is. In production it is published on the server's 127.0.0.1 only and reached through an SSH tunnel (D-064). A login comes with the Flask + React move.
 - **Store pages are trusted to be what they claim.** A saved Daraz page is parsed as given; it is your own upload.
 - **The AliExpress API is unverified live** (task 2.8).
 
-## Before deploying (Phase 11)
-- [ ] `NTFY_SERVER` is https with a token (D-009); the ntfy topic is not guessable.
-- [ ] The dashboard is behind authentication or not public.
-- [ ] `.env` on the server is readable by the app user only (`chmod 600`).
-- [ ] Backups of the SQLite file don't land in a public place.
+## Deployment (Phase 11, docs/deployment.md)
+| Protection | How | Checked |
+|---|---|---|
+| Only HTTPS is public | Caddy on 80/443 (80 only redirects and serves Let's Encrypt); DigitalOcean firewall allows 22, 80, 443 | local rehearsal |
+| ntfy requires a login | `auth-default-access: deny-all`, no sign-up; app user write-only, phone user read-only, one topic | local rehearsal: anonymous 403, phone can't post |
+| The token stays on the server | app → `http://ntfy` on the private Docker network (D-065) | `test_operations.py` config tests |
+| Dashboard not public | published on `127.0.0.1` only, SSH tunnel | local rehearsal: unreachable from the network |
+| Containers run as non-root | `USER pricepulse` (uid 10001) in the Dockerfile | image check |
+| Secrets in `deploy/.env` only | git-ignored, `chmod 600` | deployment.md step 5 |
+| SSH keys only, no root login | deployment.md step 4 | user |
+
+- [ ] User: the real server passes deployment.md steps 6-8 and 14.

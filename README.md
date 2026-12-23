@@ -16,6 +16,14 @@ pytest --cov
 ```
 `pytest --cov` also prints line and branch coverage and fails below 90%.
 
+## Run it on a server
+One small cloud server runs everything in Docker: the scheduler, the dashboard (private, via SSH tunnel), your own ntfy server, and Caddy for HTTPS. Step by step: [docs/deployment.md](docs/deployment.md).
+```bash
+cd deploy
+cp env.production.example .env
+docker compose up -d --build
+```
+
 ## Using it
 ```bash
 # Daraz: save the product page in your browser (File > Save Page As > HTML only), then:
@@ -82,6 +90,7 @@ Open http://localhost:8080 and subscribe to your topic to see alerts in the brow
 | [docs/ROADMAP.md](docs/ROADMAP.md) · [CHECKLIST.md](docs/CHECKLIST.md) | Tasks and verification |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | Session-to-session context |
 | [docs/SECURITY.md](docs/SECURITY.md) | Every security protection and the test that proves it |
+| [docs/deployment.md](docs/deployment.md) | Run it on a cloud server: DigitalOcean + DuckDNS + Docker, backups, updates |
 | [docs/BUGS.md](docs/BUGS.md) · [DIFFS.md](docs/DIFFS.md) · [ROLLBACK.md](docs/ROLLBACK.md) | Bug ledger, audit trail, recovery |
 | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) · [ENV.template.md](docs/ENV.template.md) · [MODELS.md](docs/MODELS.md) | Packages, secrets, model log |
 

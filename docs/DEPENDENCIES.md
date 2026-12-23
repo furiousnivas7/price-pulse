@@ -23,6 +23,14 @@ Only these may be installed. To add one, ask the user, record the reason here an
 | responses or requests-mock | Mock HTTP in tests (proposed, pick one) |
 | ruff | Lint and format (proposed) |
 
+## Deployment images (Phase 11, user-approved 2026-12-23, D-064)
+Not Python packages: Docker images used by `Dockerfile` and `deploy/docker-compose.yml`, pinned to exact versions.
+| Image | Why |
+|---|---|
+| `python:3.12-slim-bookworm` | Base image for the app and dashboard |
+| `binwiederhier/ntfy:v2.38.4` | Self-hosted notification server (D-009) |
+| `caddy:2.11.9-alpine` | HTTPS reverse proxy with automatic Let's Encrypt certificates |
+
 ## Not approved (don't install)
 Selenium or Playwright **for scraping stores** (Selenium is approved only for driving our own dashboard), Scrapy, SQLAlchemy, proxy and rotation libraries, and CAPTCHA solvers. Playwright needs a decision first if a permitted JS-rendered store requires it.
 

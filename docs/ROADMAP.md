@@ -55,8 +55,9 @@ Master progress: **5/12 phases** (Phase 02 done apart from 2.8; Phase 06 built, 
 - [x] 10.1 Failure-scenario tests (403/429, timeouts, DB lock, ntfy down, restart mid-job) · [x] 10.2 Security pass (SSRF, secrets, logging), see docs/SECURITY.md · [x] 10.3 Coverage review (95.5%, floor 90%)
 
 ## Phase 11 — Deployment
-- [ ] 11.0 Choose the cloud provider and domain (P-003)
-- [ ] 11.1 Dockerfile + docker-compose (app + ntfy + reverse proxy/HTTPS) · [ ] 11.2 Persistent volume for the DB · [ ] 11.3 Process management and restart policy · [ ] 11.4 Backups · [ ] 11.5 deployment.md
+- [x] 11.0 Choose the cloud provider and domain: DigitalOcean + DuckDNS + Caddy (D-064)
+- [x] 11.1 Dockerfile + docker-compose (app + dashboard + ntfy + Caddy/HTTPS) · [x] 11.2 Persistent volume for the DB · [x] 11.3 Process management and restart policy, health checks · [x] 11.4 Backups (daily, verified, restore command) · [x] 11.5 deployment.md
+- [ ] 11.6 Real deployment on the Droplet, Let's Encrypt certificate, phone receives notify-test, reboot check (user, docs/deployment.md)
 
 ## Phase 12 — Release
 - [ ] 12.1 README · [ ] 12.2 CHANGELOG, CONTRIBUTING · [ ] 12.3 docs set · [ ] 12.4 Tag and GitHub release · [ ] 12.5 Final deployment verification

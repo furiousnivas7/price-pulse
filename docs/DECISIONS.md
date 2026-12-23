@@ -219,5 +219,22 @@ Status: decided by the user on 2026-12-23, see D-015 to D-017.
 ## D-063 · 2026-12-23 · pytest-cov and a 90% floor
 - User approved pytest-cov (dev only). `pytest --cov` measures line + branch coverage of `price_pulse` and fails under 90%. Current: 95.5%. The floor is a guard against untested new code, not a target to chase; the failure-scenario and security tests matter more than the number.
 
+## D-064 · 2026-12-23 · DigitalOcean + DuckDNS + Caddy (closes P-003)
+- User chose the recommendation: a 1 GB DigitalOcean Droplet (Ubuntu 24.04, Bangalore or Singapore), a free DuckDNS subdomain (no domain to buy), and Caddy for automatic Let's Encrypt HTTPS. A paid domain can replace DuckDNS later by changing `DOMAIN`.
+- Four containers from one compose file (`deploy/docker-compose.yml`): app (scheduler), dashboard, ntfy, caddy. Images pinned: `python:3.12-slim-bookworm`, `binwiederhier/ntfy:v2.38.4`, `caddy:2.11.9-alpine`. The app runs as a non-root user.
+- Only Caddy is public (80/443). The dashboard has no login, so it is published on the server's 127.0.0.1 and reached through an SSH tunnel. ntfy denies everything by default; the app's user can only write to the topic, the phone's user can only read it.
+
+## D-065 · 2026-12-23 · Token over http only inside the Docker network
+- The app publishes to `http://ntfy` on the private Docker network, so the token never leaves the server and doesn't depend on DNS or the certificate. Config now allows a token over http for localhost or a one-word host name (a Docker service); any name with a dot still needs https.
+
+## D-066 · 2026-12-23 · Backups with SQLite's backup API
+- `price-pulse backup` and a daily scheduler job (03:00 Sri Lanka time, same single worker thread as checks) snapshot the database with SQLite's online backup API, check the copy with `PRAGMA integrity_check` and a known schema version, then keep the newest `BACKUP_KEEP` (7). `price-pulse restore FILE` verifies first, saves the current database as `*.before-restore-<time>.db`, refuses while the scheduler runs, and upgrades an older backup's schema. Off-server copies are a manual step (deployment.md) until a storage target is chosen.
+
+## D-067 · 2026-12-23 · Health check with a heartbeat
+- The scheduler writes `<db>.heartbeat` after every tick, even a failed one. `price-pulse health --scheduler` (Docker's health check) fails if the database can't be read, the schema is wrong, or the heartbeat is older than 3 ticks (at least 15 min). `health`, `backup` and `restore` never create or migrate the database. Docker's `restart: unless-stopped` restarts a crashed container; an unhealthy one is shown in `docker compose ps` (plain Docker doesn't restart on unhealthy).
+
+## D-068 · 2026-12-23 · `price-pulse dashboard` replaces itself with Streamlit
+- `os.execve` instead of a child process, so `docker stop` and Ctrl+C reach Streamlit directly. Streamlit runs headless (no e-mail prompt, no browser launch). `--address` lets Docker listen on 0.0.0.0 inside the container.
+
 ## Pending
-- P-003: Cloud provider and domain for the ntfy HTTPS endpoint (Phase 11).
+- None.

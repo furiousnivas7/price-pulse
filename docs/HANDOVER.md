@@ -21,6 +21,7 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - **Selenium walkthrough (D-055):** `scripts/selenium_walkthrough.py`, 18/18 checks pass headless; the alert is really delivered to the local ntfy and shown in its web app. It found a stale-page bug (D-056), fixed with flash message + `st.rerun()`. 422 tests pass. Selenium 4.55.0 in `[dev]`.
 - **Phase 09 built:** `analytics/stats.py` (product_stats, figures with observed/calculated/estimate kinds, trend, time-weighted mean, figure_text), `analytics/compare.py` (offers, compare), schema v4 `products.compare_group`, `ProductService.set_compare_group`, queries `product_analytics`/`comparisons`/`compare_groups`, CLI `stats`/`group`/`compare`, dashboard "Analytics" page + "Compare group" field. 450 tests pass; visual check shows 7 pages; Selenium walkthrough 18/18.
 - **Phase 10 built:** HTTP client follows redirects by hand (allowlist + https per hop, max 3) and caps bodies at 5 MiB; ntfy refuses redirects; `DatabaseBusyError`; dashboard escapes store text (`md()`), product link is a button; `run_forever` shuts down from the main loop (B-007 race fixed). New tests: `tests/integration/test_failure_scenarios.py` (21), `tests/unit/test_security.py` (24), scheduler shutdown tests. pytest-cov 7.1.0 in `[dev]`, floor 90%, current 95.5%. `docs/SECURITY.md` lists every protection with its test. 500 tests pass; visual check 7 pages; Selenium 18/18.
+- **Phase 11 built:** `Dockerfile` (non-root, dependency layer cached), `.dockerignore`, `deploy/docker-compose.yml` (app, dashboard on 127.0.0.1, ntfy v2.38.4 deny-all, Caddy 2.11.9 HTTPS), `deploy/caddy/Caddyfile`, `deploy/ntfy/server.prod.yml`, `deploy/env.production.example`. New: `database/backup.py` (backup/verify/prune/restore), `scheduler/health.py` (heartbeat, check_health), CLI `backup`, `restore`, `health`, `dashboard --address`, daily backup job, settings `BACKUP_KEEP`/`BACKUP_DIR`. Whole stack rehearsed locally in Docker (see deployment.md "What was tested"); test stack removed afterwards. 529 tests pass, coverage 95.3%, Selenium 18/18. Image `price-pulse:latest` (834 MB) is still in local Docker.
 - Local ntfy: `docker compose -f deploy/ntfy/docker-compose.yml up -d` (it's running now on 127.0.0.1:8080; `down` to stop).
 - Open: task 2.8 (real AliExpress keys), 6.7 (phone).
 - B-001 (iCloud) is worked around by using `~/dev/price-pulse`.
@@ -32,12 +33,13 @@ Last updated: 2026-12-23 · by: Claude Opus 5.5
 - Decided: LKR only, self-hosted ntfy, cloud server deployment (D-008 to D-010).
 
 ## Next step
-1. User reviews Phase 10 (`pytest --cov`, docs/SECURITY.md), commits and pushes.
-2. Phase 11: deployment. Needs P-003 first: which cloud provider and which domain (for HTTPS ntfy). Then Dockerfile + compose (app, ntfy, reverse proxy), persistent volume, restart policy, backups. The dashboard has no login, so it must stay private or go behind auth.
+1. User commits and pushes Phase 11.
+2. Task 11.6 (user): follow docs/deployment.md on a real Droplet with a DuckDNS name; confirm the certificate, `notify-test` on the phone, and the reboot check. Report anything that differs.
+3. Phase 12: release (README, CHANGELOG, CONTRIBUTING, docs set, tag v1.0.0, final verification).
 First stores are Daraz then AliExpress (D-011). Task 2.0 is a feasibility and policy check, and it needs to come before any adapter code.
 
 ## Open questions
-None blocking. Cloud provider and domain come later (P-003).
+None blocking. Deployment target decided (D-064).
 
 ## How to resume
 1. Read CLAUDE.md, PRD.md, CONSTRAINTS.md, then this file.
