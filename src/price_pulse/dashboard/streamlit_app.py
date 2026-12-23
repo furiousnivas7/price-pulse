@@ -133,20 +133,23 @@ def page_products(app: App, settings: Settings) -> None:
         [
             {
                 "ID": r.id,
-                "Name": r.name,
+                "Name": r.name[:40],
                 "Store": r.store,
                 "Status": r.status,
                 "Price": r.current_price,
                 "Target": r.target_price,
                 "State": r.state,
                 "Every": f"{r.interval_hours}h",
-                "Last check": f"{r.last_check} {when(r.last_checked_at)}",
+                "Last check": r.last_check,
                 "Next check": when(r.next_check_at) + ("" if r.automatic else " (manual)"),
             }
             for r in rows
         ],
         hide_index=True,
     )
+    for r in rows:
+        if r.last_error:
+            st.warning(f"[{r.id}] {r.name[:40]}: last check failed at {when(r.last_checked_at)}: {r.last_error}")
 
     st.subheader("Manage a product")
     pid = product_picker(app, "Product", key="manage_pick")
@@ -206,16 +209,7 @@ def page_history(app: App, settings: Settings) -> None:
 
     priced = h.priced_points
     if len(priced) >= 2:
-        # Floats are for drawing the chart only; stored and compared prices stay Decimal (D-050).
-        st.line_chart(
-            {
-                "time": [pt.checked_at for pt in priced],
-                "price": [float(pt.price) for pt in priced],  # type: ignore[arg-type]
-                "target": [float(h.target_price)] * len(priced),
-            },
-            x="time",
-            y=["price", "target"],
-        )
+        st.vega_lite_chart(spec=price_chart_spec(h), width="stretch")
     else:
         st.caption("The chart appears after two priced observations.")
 
@@ -232,6 +226,34 @@ def page_history(app: App, settings: Settings) -> None:
         hide_index=True,
     )
     st.caption("Every row is a real observation. Failed checks are never shown as prices.")
+
+
+def price_chart_spec(h: queries.PriceHistory) -> dict:
+    """Price line with the target as a dashed rule. The y axis fits the prices instead of starting at 0."""
+    # Floats are for drawing the chart only; stored and compared prices stay Decimal (D-050).
+    values = [{"time": pt.checked_at.isoformat(), "price": float(pt.price)} for pt in h.priced_points]  # type: ignore[arg-type]
+    target = float(h.target_price)
+    y = {"field": "price", "type": "quantitative", "title": f"Price ({h.currency})", "scale": {"zero": False}}
+    return {
+        "height": 320,
+        "layer": [
+            {
+                "data": {"values": values},
+                "mark": {"type": "line", "point": True, "tooltip": True},
+                "encoding": {"x": {"field": "time", "type": "temporal", "title": None}, "y": y},
+            },
+            {
+                "data": {"values": [{"target": target, "label": f"target {format_money(h.target_price, h.currency)}"}]},
+                "layer": [
+                    {"mark": {"type": "rule", "strokeDash": [6, 4], "color": "#d33"},
+                     "encoding": {"y": {"field": "target", "type": "quantitative"}}},
+                    {"mark": {"type": "text", "align": "left", "dx": 4, "dy": -6, "color": "#d33"},
+                     "encoding": {"y": {"field": "target", "type": "quantitative"}, "x": {"value": 0},
+                                  "text": {"field": "label"}}},
+                ],
+            },
+        ],
+    }
 
 
 def page_alerts(app: App, settings: Settings) -> None:
@@ -274,10 +296,7 @@ def page_settings(app: App, settings: Settings) -> None:
     c[0].metric("Notifications", "on" if settings.notifications_configured else "off")
     c[1].metric("AliExpress API", "configured" if settings.aliexpress_configured else "no keys")
     c[2].metric("Scheduler tick", f"{settings.scheduler_tick_minutes} min")
-    st.dataframe(
-        [{"Variable": r.name, "Value": r.value} for r in queries.settings_rows(settings)],
-        hide_index=True,
-    )
+    st.table([{"Variable": r.name, "Value": r.value} for r in queries.settings_rows(settings)])
 
 
 RENDERERS = {
@@ -293,7 +312,9 @@ RENDERERS = {
 def main() -> None:
     st.set_page_config(page_title="Price Pulse", layout="wide")
     st.sidebar.title("Price Pulse")
-    page = st.sidebar.radio("Go to", PAGES, key="page")
+    linked = st.query_params.get("page")  # deep link, e.g. ?page=Alerts
+    start = PAGES.index(linked) if linked in PAGES else 0
+    page = st.sidebar.radio("Go to", PAGES, index=start, key="page")
     try:
         settings = load_settings()
         app = build_app(settings)
@@ -306,4 +327,5 @@ def main() -> None:
         app.close()  # one connection per rerun: Streamlit runs each session in its own thread
 
 
-main()
+if __name__ == "__main__":  # streamlit runs the script as __main__; importing it (tests, tools) doesn't
+    main()

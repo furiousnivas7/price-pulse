@@ -108,7 +108,8 @@ class ProductRow:
     target_reached: bool
     state: str  # human summary: "Rs. 50.00 above target", "out of stock", ...
     interval_hours: int
-    last_check: str  # "ok", "failed: <error>", "never"
+    last_check: str  # "ok", "failed (2x)", "never"
+    last_error: str | None
     last_checked_at: datetime | None
     next_check_at: datetime | None
     automatic: bool  # False: needs a saved page (Daraz)
@@ -133,7 +134,7 @@ def product_row(app: App, p: TrackedProduct) -> ProductRow:
     if s is None:
         last = "never"
     elif s.last_status is not None and s.last_status.value == "failed":
-        last = f"failed ({s.consecutive_failures}x): {s.last_error}"
+        last = f"failed ({s.consecutive_failures}x)"
     else:
         last = "ok"
     return ProductRow(
@@ -148,6 +149,7 @@ def product_row(app: App, p: TrackedProduct) -> ProductRow:
         state=_state(a),
         interval_hours=p.check_interval_hours,
         last_check=last,
+        last_error=s.last_error if s else None,
         last_checked_at=s.last_checked_at if s else None,
         next_check_at=s.next_check_at if s else None,
         automatic=adapter.can_fetch_live,

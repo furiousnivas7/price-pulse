@@ -111,7 +111,8 @@ def test_product_rows_show_failures(app):
     now = datetime.now(UTC)
     for _ in range(2):
         app.schedule.record(p.id, now, CheckStatus.FAILED, now, error_type="ParseError", error="page changed")
-    assert queries.product_row(app, p).last_check == "failed (2x): page changed"
+    row = queries.product_row(app, p)
+    assert row.last_check == "failed (2x)" and row.last_error == "page changed"
 
 
 def test_price_history_stats_skip_unpriced_points(app):
@@ -325,5 +326,16 @@ def test_ui_alerts_page_without_ntfy(ui):
 def test_ui_settings_hides_secrets(ui, monkeypatch):
     monkeypatch.setenv("NTFY_TOPIC", "pp-very-secret-topic")
     at = ui("Settings")
-    assert "pp-very-secret-topic" not in str(at.dataframe[0].value.to_dict())
+    assert "pp-very-secret-topic" not in str(at.table[0].value.to_dict())
     assert {m.label: m.value for m in at.metric}["Notifications"] == "on"
+
+
+def test_price_chart_fits_prices_and_shows_target(app):
+    p = add_daraz(app)
+    observe(app, p, "600")
+    spec = streamlit_module.price_chart_spec(queries.price_history(app, p.id))
+    line, target = spec["layer"]
+    assert line["encoding"]["y"]["scale"] == {"zero": False}  # a 700 -> 600 drop is visible
+    assert [v["price"] for v in line["data"]["values"]] == [700.0, 600.0]
+    assert target["data"]["values"][0]["target"] == 650.0
+    assert target["data"]["values"][0]["label"] == "target Rs. 650.00"
