@@ -11,6 +11,8 @@
     price-pulse alerts [ID]          alert history
     price-pulse notify-test          send a test notification
     price-pulse retry-alerts         re-send alerts that failed to deliver
+    price-pulse due                  what is due for a check (and what needs a saved page)
+    price-pulse run [--once]         check due products on a schedule (Ctrl+C to stop)
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from price_pulse.core.history import NotificationRecord, NotificationStatus, Pri
 from price_pulse.core.money import format_money
 from price_pulse.core.price_engine import ObservationStatus, PriceAnalysis, PriceDirection
 from price_pulse.core.products import ProductStatus, TrackedProduct
+from price_pulse.core.schedule import CheckStatus, ScheduleState
 from price_pulse.database import SchemaVersionError
 
 MAX_HTML_BYTES = 10 * 1024 * 1024
@@ -101,6 +104,20 @@ def _alert_line(n: NotificationRecord) -> str:
     return f"  #{n.id}  {when}  product {n.product_id}  {n.status.value} (attempts: {n.attempts}){detail}"
 
 
+def _when(value) -> str:  # type: ignore[no-untyped-def]
+    return value.astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+def _schedule_line(state: ScheduleState | None, live: bool) -> str:
+    if state is None:
+        return "  Checks:         never checked" + ("" if live else " (manual: save the page, then 'check --html')")
+    last = f"last {state.last_status.value if state.last_status else '?'} at {_when(state.last_checked_at)}"
+    if state.last_status is CheckStatus.FAILED:
+        last += f" ({state.consecutive_failures} failure(s) in a row: {state.last_error})"
+    due = f"next due {_when(state.next_check_at)}" + ("" if live else " (manual)")
+    return f"  Checks:         {last}; {due}"
+
+
 def _record_line(r: PriceRecord) -> str:
     when = r.checked_at.astimezone().strftime("%Y-%m-%d %H:%M")  # stored in UTC, shown in local time
     return f"  {when}  {format_money(r.price, r.currency):>20}  {_availability(r.available)}  ({r.source.value})"
@@ -149,6 +166,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("notify-test", help="send a test notification to your ntfy topic")
     sub.add_parser("retry-alerts", help="re-send alerts that failed to deliver")
+    sub.add_parser("due", help="list products due for a check")
+
+    run_p = sub.add_parser("run", help="check due products on a schedule until stopped")
+    run_p.add_argument("--once", action="store_true", help="run one round of checks and exit (for cron or testing)")
     return parser
 
 
@@ -157,6 +178,7 @@ def _cmd_add(app: App, args: argparse.Namespace, out: TextIO) -> int:
         args.url, args.target, check_interval_hours=args.interval, name=args.name, saved_html=_read_html(args.html)
     )
     p, obs = result.product, result.observation
+    app.monitor.record_added(p.id)
     print(f"Tracking product {p.id}: {p.name}", file=out)
     print(f"  Current price: {format_money(obs.price, obs.currency)} ({_availability(obs.available)})", file=out)
     print(f"  Target price:  {format_money(p.target_price, p.currency)}", file=out)
@@ -180,6 +202,8 @@ def _cmd_show(app: App, args: argparse.Namespace, out: TextIO) -> int:
     print(f"     {p.url}", file=out)
     for line in _analysis_lines(app.products.analyze(p.id)):
         print(line, file=out)
+    adapter, _ = app.manager.resolve(p.url)
+    print(_schedule_line(app.schedule.get(p.id), adapter.can_fetch_live), file=out)
     history = app.products.price_history(p.id, limit=max(1, args.history))
     print("Price history:" if history else "No price history yet.", file=out)
     for r in history:
@@ -262,6 +286,58 @@ def _cmd_notify_test(app: App, args: argparse.Namespace, out: TextIO) -> int:
     return 0
 
 
+def _cmd_due(app: App, args: argparse.Namespace, out: TextIO) -> int:
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
+    live = set(app.manager.live_stores)
+    automatic, manual, later = [], [], []
+    for p in app.products.list_products(ProductStatus.ACTIVE):
+        state = app.schedule.get(p.id)
+        is_due = state is None or state.next_check_at <= now
+        if p.store not in live:
+            (manual if is_due else later).append((p, state))
+        else:
+            (automatic if is_due else later).append((p, state))
+
+    print(f"Due now (checked automatically by 'price-pulse run'): {len(automatic)}", file=out)
+    for p, _ in automatic:
+        print(f"  [{p.id}] {p.name[:60]} ({p.store})", file=out)
+    print(f"Due now, needs you (save the page, then 'price-pulse check ID --html FILE'): {len(manual)}", file=out)
+    for p, _ in manual:
+        print(f"  [{p.id}] {p.name[:60]} ({p.store})", file=out)
+    print(f"Not due yet: {len(later)}", file=out)
+    for p, state in sorted(later, key=lambda item: item[1].next_check_at):  # type: ignore[union-attr]
+        print(f"  [{p.id}] {p.name[:60]} ({p.store}) next {_when(state.next_check_at)}", file=out)  # type: ignore[union-attr]
+    if not live:
+        print("Note: no store can be checked automatically yet (AliExpress needs API keys).", file=out)
+    return 0
+
+
+def _cmd_run(app: App, args: argparse.Namespace, out: TextIO, settings: Settings) -> int:
+    from price_pulse.logging_setup import configure_logging
+    from price_pulse.scheduler import run_forever, single_instance_lock
+    from price_pulse.scheduler.runner import retry_alerts
+
+    configure_logging(settings.log_level)
+    if args.once:
+        with single_instance_lock(app.database_path):
+            report = app.worker.run_due()
+            retry_alerts(app.notifier)
+        print(
+            f"Checked {report.checked} product(s): {report.ok} ok, {report.failed} failed, "
+            f"{report.alerts_sent} alert(s) sent.",
+            file=out,
+        )
+        for error in report.errors:
+            print(f"  {error}", file=out)
+        return 0 if report.failed == 0 else 2
+    print(f"Price Pulse is running: checking due products every {settings.scheduler_tick_minutes} min. Ctrl+C to stop.", file=out)
+    out.flush()
+    run_forever(app.worker, app.notifier, database_path=app.database_path, tick_minutes=settings.scheduler_tick_minutes)
+    return 0
+
+
 def _cmd_retry_alerts(app: App, args: argparse.Namespace, out: TextIO) -> int:
     if not app.notifier.configured:
         raise PricePulseError("notifications are not configured (set NTFY_TOPIC)")
@@ -316,6 +392,8 @@ def run(
         "alerts": _cmd_alerts,
         "notify-test": _cmd_notify_test,
         "retry-alerts": _cmd_retry_alerts,
+        "due": _cmd_due,
+        "run": lambda a, ns, o: _cmd_run(a, ns, o, settings),  # type: ignore[arg-type]
     }
     try:
         return handlers[args.command](app, args, out)

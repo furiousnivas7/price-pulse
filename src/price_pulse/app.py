@@ -14,10 +14,12 @@ from price_pulse.database import (
     SqliteNotificationRepository,
     SqlitePriceHistoryRepository,
     SqliteProductRepository,
+    SqliteScheduleRepository,
     connect,
     migrate,
 )
 from price_pulse.notifications import NotificationService, NtfyClient
+from price_pulse.scheduler.worker import MonitorWorker
 
 
 @dataclass
@@ -28,6 +30,9 @@ class App:
     notifications: SqliteNotificationRepository
     notifier: NotificationService
     monitor: Monitor
+    schedule: SqliteScheduleRepository
+    worker: MonitorWorker
+    database_path: str
 
     def close(self) -> None:
         self.db.close()
@@ -52,7 +57,8 @@ def build_app(
     manager: ScraperManager | None = None,
     ntfy: NtfyClient | None = None,
 ) -> App:
-    db = connect(database_path if database_path is not None else settings.database_path)
+    path = database_path if database_path is not None else settings.database_path
+    db = connect(path)
     migrate(db)
     manager = manager or build_scraper_manager(settings)
     service = ProductService(
@@ -68,11 +74,16 @@ def build_app(
         cooldown_hours=settings.notify_cooldown_hours,
         max_attempts=settings.notify_max_attempts,
     )
+    schedule = SqliteScheduleRepository(db)
+    monitor = Monitor(service, notifier, schedule)
     return App(
         db=db,
         manager=manager,
         products=service,
         notifications=notifications,
         notifier=notifier,
-        monitor=Monitor(service, notifier),
+        monitor=monitor,
+        schedule=schedule,
+        worker=MonitorWorker(monitor, schedule, manager, max_checks_per_tick=settings.max_checks_per_tick),
+        database_path=str(path),
     )
